@@ -149,10 +149,6 @@ open class MainActivity : FragmentActivity() {
         lifecycleScope.launch { settings.backgroundPlayback.collect { backgroundPlayback = it } }
         lifecycleScope.launch { settings.audioOnScreenOff.collect { audioOnScreenOff = it } }
         keepScreenOnWhileThereIsAPicture()
-        // Before the first frame, so a phone whose lock points sideways never draws the app sideways.
-        if (!pip.playerOnScreen.value) {
-            requestedOrientation = tv.own.owntv.mobile.ui.player.ScreenOrientation.browse(this)
-        }
         // Category locks: leaving the app or changing profile closes what the PIN opened, and stops
         // what plays from a category that is now sealed. The tuners outlive this activity, so does this.
         relock.guard = tv.own.owntv.mobile.ui.categorylock.sealedPlaybackGuard(tuner, vodTuner, sealedHost)
@@ -164,9 +160,6 @@ open class MainActivity : FragmentActivity() {
             autoRefresh.check(includeStartup = true)
         }
         setContent {
-            // Outside everything else, so it holds during a database migration too.
-            val playerOnScreen by pip.playerOnScreen.collectAsState()
-            tv.own.owntv.mobile.ui.player.BrowseOrientation(playerOnScreen)
             tv.own.owntv.mobile.ui.LocalizedContent(localeStore) {
             MobileTheme {
                 // A database migration still running after a second gets its own screen, so a quick one
@@ -189,8 +182,6 @@ open class MainActivity : FragmentActivity() {
                         MobileShell(windowWidthDp = windowWidthDp())
                         // The Settings PIN before a long-press change, when the Settings lock asks for it.
                         tv.own.owntv.mobile.ui.categorylock.MenuChangeGateHost()
-                        // "Check TheIntroDB" from any long-press menu.
-                        tv.own.owntv.mobile.ui.components.TheIntroDbCheckHost()
                     }
                 }
             }

@@ -10,11 +10,6 @@
 ## v1.1.3 — unreleased
 
 ### ✨ New features
-- **⏭️ Skip intro, recap, end credits and preview, from TheIntroDB**
-- **🎬 Next-episode countdown starts with the end credits**
-- **🔑 Settings › Content & metadata › TheIntroDB, with an optional API key**
-- **🔍 "Check TheIntroDB" in the long-press menu of films, series and episodes**
-- **⏱️ Skip button can stay for the first 30 seconds**
 - **🔒 Player screen lock: touches do nothing until you hold "Hold to unlock"**
 - **📄 GPL-3.0 licence file (#78)**
 - **📼 "Prefer HLS for catch-up" on each Xtream playlist**
@@ -30,17 +25,7 @@
 - **⏳ "Performing database migration" screen on the first start after an update**
 - **🖥️ Player zoom: Force 20:9 (ahXN00/OwnTV#378)**
 
-- **🔐 DRM: the newer Kodi `drm` and `drm_legacy` playlist lines (ahXN00/OwnTV#393)**
-
 ### 🐛 Fixes
-- **🔄 Player: with auto-rotate off, videos open upright and a rotate button turns them (#82)**
-- **📺 Player channel list: a programme that ends is replaced by the next one**
-- **🎬 Stalker films play on portals that need the film's file first, and say so when a film cannot open (ahXN00/OwnTV#390)**
-- **🎞️ Stalker films and episodes play on portals that list their files by storage address (ahXN00/OwnTV#397)** (community PR ahXN00/OwnTV_Core#98 by @imom39a)
-- **🎯 Stalker films no longer play another title on some portals, and open faster there**
-- **⏳ Stalker: a film or episode opened while the playlist is still loading is no longer refused (ahXN00/OwnTV#398)** (community PR ahXN00/OwnTV_Core#99 by @imom39a)
-- **🔄 Local sync: synced episodes and films show in Keep watching straight away (ahXN00/OwnTV#394)**
-- **🌐 Update check asks again when GitHub briefly fails**
 - **🔒 A Merge restore or a sync with the TV no longer removes a category lock**
 - **📅 Guide: a channel matched by hand gets its programmes and past days even when the downloaded guide is old** (reported in PR #380 by @Sekator778)
 - **📼 Catch-up: a channel's past days fill in from the provider's archive when the downloaded guide stopped early**
