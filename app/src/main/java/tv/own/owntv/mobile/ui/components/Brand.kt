@@ -105,6 +105,7 @@ fun Wordmark(width: Dp, modifier: Modifier = Modifier) {
         fontSize = fontSize,
         fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
         maxLines = 1,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
         modifier = modifier.height(height),
     )
 }
