@@ -1,0 +1,111 @@
+name: GuavaplayerMobile
+
+# Every push to main builds a signed release APK (arm: arm64-v8a + armeabi-v7a, for Android phones
+# and tablets) and publishes it as a GitHub Release:
+#   tag v0.1.N, title "GuavaplayerMobile build-N", N = build number of this workflow.
+# The always-latest link (for the Downloader code and the in-app updater):
+#   https://github.com/tontonalg-cmd/GuavaplayerMobile/releases/latest/download/GuavaplayerMobile.apk
+#
+# Signing uses the same fixed key as GuavaplayerTV, from four repository secrets:
+#   GUAVA_KEYSTORE_BASE64, GUAVA_KEYSTORE_PASSWORD, GUAVA_KEY_ALIAS, GUAVA_KEY_PASSWORD.
+# With a fixed key, updates install over the previous version and keep the user's sources.
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # create the Release
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'   # matches gradle/gradle-daemon-jvm.properties (toolchainVersion=25)
+
+      # The ubuntu runner ships the Android SDK (ANDROID_HOME); AGP fetches any missing platform.
+      # android-actions/setup-android@v3 currently fails on this runner image, so it is not used.
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Compute version
+        id: ver
+        run: |
+          N="${{ github.run_number }}"
+          echo "n=$N" >> "$GITHUB_OUTPUT"
+          echo "name=0.1.$N" >> "$GITHUB_OUTPUT"
+          echo "code=$N" >> "$GITHUB_OUTPUT"
+          echo "Version 0.1.$N (code $N)"
+
+      - name: Decode signing keystore
+        id: sign
+        env:
+          GUAVA_KEYSTORE_BASE64: ${{ secrets.GUAVA_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$GUAVA_KEYSTORE_BASE64" ]; then
+            # Still compile (catches build errors), but publish no Release: an unsigned APK can't be installed.
+            echo "::warning::Secret GUAVA_KEYSTORE_BASE64 is missing: compile check only, no Release. Add the 4 GUAVA_* secrets in Settings > Secrets and variables > Actions."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "$GUAVA_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/guava.keystore"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/guava.keystore" >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed APK (arm)
+        env:
+          VERSION_NAME: ${{ steps.ver.outputs.name }}
+          VERSION_CODE: ${{ steps.ver.outputs.code }}
+          # app/build.gradle.kts reads these names for the release signing config.
+          KEYSTORE_PASSWORD: ${{ secrets.GUAVA_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.GUAVA_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.GUAVA_KEY_PASSWORD }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:assembleStandardRelease --stacktrace
+          mkdir -p dist
+          cp "$(ls app/build/outputs/apk/standard/release/*.apk | head -n1)" dist/GuavaplayerMobile.apk
+          ls -l dist
+
+      - name: Upload APK artifact
+        if: steps.sign.outputs.signed == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: GuavaplayerMobile-0.1.${{ steps.ver.outputs.n }}
+          path: dist/GuavaplayerMobile.apk
+          if-no-files-found: error
+
+      - name: Release notes
+        if: steps.sign.outputs.signed == 'true'
+        run: |
+          {
+            echo "GuavaplayerMobile build ${{ steps.ver.outputs.n }} (version 0.1.${{ steps.ver.outputs.n }})"
+            echo
+            git log -1 --format=%B | grep -v -e '^Co-Authored-By:' -e '^Claude-Session:'
+          } > dist/RELEASE_NOTES.md
+          cat dist/RELEASE_NOTES.md
+
+      - name: Publish GitHub Release
+        # Only main publishes: a manual run on another branch is a compile check (APK as an artifact).
+        if: steps.sign.outputs.signed == 'true' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v0.1.${{ steps.ver.outputs.n }}
+          name: GuavaplayerMobile build-${{ steps.ver.outputs.n }}
+          target_commitish: ${{ github.sha }}
+          files: dist/GuavaplayerMobile.apk
+          body_path: dist/RELEASE_NOTES.md
+          make_latest: true
+          generate_release_notes: false

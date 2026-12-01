@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,6 +39,11 @@ fun rememberAppliedIcon(): AppIcon {
 @Composable
 fun BrandMark(icon: AppIcon, size: Dp, modifier: Modifier = Modifier, followAccent: Boolean = true) {
     val small = size <= 32.dp
+    // Guavaplayer: the app's own mark is the guava; the icon picker (followAccent = false) still shows each icon.
+    if (followAccent) {
+        Image(painterResource(R.drawable.ic_guava_mark), contentDescription = null, modifier = modifier.size(size))
+        return
+    }
     val settings: tv.own.owntv.core.settings.SettingsRepository = org.koin.compose.koinInject()
     val on by settings.brandAccentTriangle.collectAsStateWithLifecycle(initialValue = true)
     val accent = tv.own.owntv.mobile.ui.stage.stageAccent.accent.takeIf { followAccent && on }
@@ -83,13 +89,23 @@ private fun PixelMark(triangle: Color, modifier: Modifier) {
  */
 @Composable
 fun Wordmark(width: Dp, modifier: Modifier = Modifier) {
+    // Guavaplayer: "Guava" in the page's text colour, "player" in guava pink, sized to the old 988 × 182 box.
     val palette = tv.own.owntv.mobile.ui.stage.LocalStagePalette.current
-    val own = if (palette.isLight) palette.text else WordmarkCream
-    val tv = tv.own.owntv.mobile.ui.stage.stageAccent.accent
-    androidx.compose.foundation.layout.Box(modifier.size(width, width * 182f / 988f)) {
-        Image(painterResource(R.drawable.owntv_wordmark_own), null, Modifier.matchParentSize(), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(own))
-        Image(painterResource(R.drawable.owntv_wordmark_tv), null, Modifier.matchParentSize(), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tv))
-    }
+    val first = if (palette.isLight) palette.text else WordmarkCream
+    val height = width * 182f / 988f
+    val fontSize = with(androidx.compose.ui.platform.LocalDensity.current) { (height * 0.95f).toSp() }
+    androidx.compose.material3.Text(
+        androidx.compose.ui.text.buildAnnotatedString {
+            withStyle(androidx.compose.ui.text.SpanStyle(color = first)) { append(stringResource(R.string.guava_word_first)) }
+            withStyle(androidx.compose.ui.text.SpanStyle(color = GuavaPink)) { append(stringResource(R.string.guava_word_second)) }
+        },
+        fontSize = fontSize,
+        fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+        maxLines = 1,
+        modifier = modifier.height(height),
+    )
 }
+
+val GuavaPink = Color(0xFFF7A1B9)
 
 private val WordmarkCream = Color(0xFFFFF6EE)
