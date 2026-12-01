@@ -47,7 +47,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "tv.own.owntv.mobile"
+        applicationId = "com.guavaplayer.mobile"
         minSdk = 26
         targetSdk = 36
         // CI injects these from the git tag, exactly as in the TV app. The fallbacks are only used

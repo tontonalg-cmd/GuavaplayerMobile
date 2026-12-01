@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Guavaplayer wordmark, in two colours. -->
+    <string name="guava_word_first" translatable="false">Guava</string>
+    <string name="guava_word_second" translatable="false">player</string>
+</resources>
