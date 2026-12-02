@@ -133,7 +133,15 @@ fun MobileNavHost(
                         onOpenProfiles = { navController.navigate(SettingsGroup.PROFILE.route) { launchSingleTop = true } },
                         onSwitchProfile = onSwitchProfile,
                     )
-                    MobileDestination.HOME -> HomeScreen(
+                    MobileDestination.HOME -> if (guavaSimpleHome()) tv.own.owntv.mobile.guava.SimpleHomeMobile(
+                        onOpenSearch = { navController.navigate(searchRoute(String())) },
+                        onOpenSettings = { navController.navigate(MobileDestination.SETTINGS.route) { launchSingleTop = true } },
+                        onOpenLive = { navController.navigateToTab(MobileDestination.LIVE) },
+                        onOpenMovies = { navController.navigateToTab(MobileDestination.MOVIES) },
+                        onOpenSeries = { navController.navigateToTab(MobileDestination.SERIES) },
+                        onPlayChannel = playChannel,
+                        onPlayerOpened = { navController.navigate(PLAYER_ROUTE) },
+                    ) else HomeScreen(
                         scrollToTop = scrollToTop,
                         onOpenChannel = playChannel,
                         onOpenMovie = { id ->
@@ -452,3 +460,13 @@ const val SEARCH_ROUTE = "search"
 const val SEARCH_ROUTE_PATTERN = "search?$ARG_QUERY={$ARG_QUERY}"
 
 fun searchRoute(query: String): String = "search?$ARG_QUERY=${Uri.encode(query)}"
+
+/** Guavaplayer: whether the active profile uses the simple mode (its own Home, mockup 13). */
+@androidx.compose.runtime.Composable
+private fun guavaSimpleHome(): Boolean {
+    val settings: tv.own.owntv.core.settings.SettingsRepository = org.koin.compose.koinInject()
+    val pid by settings.activeProfileId.collectAsStateWithLifecycle(initialValue = -1L)
+    val simple by androidx.compose.runtime.remember(pid) { tv.own.owntv.mobile.guava.GuavaSettings.simpleMode(pid) }
+        .collectAsStateWithLifecycle(initialValue = tv.own.owntv.mobile.guava.GuavaSettings.isSimpleMode(pid))
+    return simple
+}

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_display_mode">Mode d’affichage</string>
+    <string name="settings_display_mode_description">Simple : grandes tuiles, seulement Accueil / TV en direct / Films / Séries, et l’appli s’ouvre sur la dernière chaîne. Complet : toutes les fonctions.</string>
+    <string name="settings_display_mode_simple">Simple</string>
+    <string name="settings_display_mode_full">Complet</string>
+    <string name="simple_home_good_morning">Bonjour !</string>
+    <string name="simple_home_good_afternoon">Bon après-midi !</string>
+    <string name="simple_home_good_evening">Bonsoir !</string>
+    <string name="simple_home_question">Que voulez-vous regarder ?</string>
+    <string name="simple_home_live_subtitle">Toutes vos chaînes</string>
+    <string name="simple_home_last_channel">Dernière chaîne · %1$s</string>
+    <string name="simple_home_movies_subtitle">Les films à la demande</string>
+    <string name="simple_home_series_subtitle">Saisons et épisodes</string>
+    <string name="simple_home_search">Rechercher une chaîne, un film, une série…</string>
+    <string name="simple_home_badge_live">DIRECT</string>
+    <string name="simple_home_badge_movie">FILM</string>
+    <string name="simple_home_badge_series">SÉRIE</string>
+    <string name="simple_home_resume">Reprendre</string>
+</resources>

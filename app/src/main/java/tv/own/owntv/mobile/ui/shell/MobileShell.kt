@@ -1,5 +1,6 @@
 package tv.own.owntv.mobile.ui.shell
 
+import kotlinx.coroutines.flow.first
 import tv.own.owntv.mobile.ui.nav.windowHeightDp
 import tv.own.owntv.mobile.ui.screens.MoreLeaf
 import androidx.compose.ui.window.DialogProperties
@@ -207,8 +208,15 @@ fun MobileShell(
     val useRail = windowWidthDp >= 600
     // A phone held sideways (409 dp tall) gets the compact rail and the one-line header.
     val compactRail = windowHeightDp() < 600
-    val destinations =
-        (if (useRail) MobileDestination.rail else MobileDestination.bottomBar).visible(sections)
+    // Guavaplayer: the simple mode keeps Home, Live TV, Movies and Series only.
+    val guavaSimple by remember(activeProfileId) { tv.own.owntv.mobile.guava.GuavaSettings.simpleMode(activeProfileId ?: -1L) }
+        .collectAsStateWithLifecycle(initialValue = tv.own.owntv.mobile.guava.GuavaSettings.isSimpleMode(activeProfileId ?: -1L))
+    val destinations = when {
+        guavaSimple && useRail -> MobileDestination.guavaSimpleRail
+        guavaSimple -> MobileDestination.guavaSimpleBar
+        useRail -> MobileDestination.rail
+        else -> MobileDestination.bottomBar
+    }.visible(sections)
     // A detail route ("live/42/false") keeps its tab selected and its tab's title: on a phone the
     // channel you opened is still Live TV, and the bottom bar must not go blank while you watch it.
     val current = destinations.firstOrNull { it.route == currentRoute }
@@ -289,6 +297,19 @@ fun MobileShell(
     LaunchedEffect(Unit) {
         if (startupHandled) return@LaunchedEffect
         startupHandled = true
+        // Guavaplayer simple mode: the app opens on the last channel watched, full screen, as on the TV.
+        val pid = activeProfileId ?: -1L
+        if (tv.own.owntv.mobile.guava.GuavaSettings.isSimpleMode(pid)) {
+            val last = runCatching {
+                org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.database.dao.ChannelDao>()
+                    .recentlyWatched(pid, 1).first().firstOrNull()
+            }.getOrNull()
+            if (last != null) {
+                tuner.tune(last.id)
+                navController.navigate(PLAYER_ROUTE)
+                return@LaunchedEffect
+            }
+        }
         when (val target = shellViewModel.resolveStartup()) {
             StartupTarget.Home -> Unit
             StartupTarget.Favorites -> {

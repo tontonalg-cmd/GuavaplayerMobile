@@ -50,6 +50,10 @@ enum class MobileDestination(
          */
         val bottomBar: List<MobileDestination> = listOf(HOME, LIVE, SPORTS, GUIDE, LIBRARY)
 
+        /** Guavaplayer simple mode (mockup 13): the four big places only, on the bar and the rail. */
+        val guavaSimpleBar: List<MobileDestination> = listOf(HOME, LIVE, MOVIES, SERIES)
+        val guavaSimpleRail: List<MobileDestination> = listOf(HOME, LIVE, MOVIES, SERIES, MORE)
+
         /**
          * The rail (`railH`), in order: the places, Downloads, then More as the last
          * item. Settings is not on it — it is what More is for, on every width.

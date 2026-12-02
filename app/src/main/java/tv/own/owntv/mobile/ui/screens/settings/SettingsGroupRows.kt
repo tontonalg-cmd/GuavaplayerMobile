@@ -572,6 +572,8 @@ private fun appSections(vm: SettingsViewModel): List<SettingSection> {
     val appIcon = s.appIcon.pref(tv.own.owntv.core.brand.AppIcon.DEFAULT)
     val brandAccent = s.brandAccentTriangle.pref(true)
     val mode = vm.startupMode.pref(StartupMode.HOME)
+    val guavaPid = s.activeProfileId.pref(-1L)
+    val guavaSimple = androidx.compose.runtime.remember(guavaPid) { tv.own.owntv.mobile.guava.GuavaSettings.simpleMode(guavaPid) }.pref(false)
     val channel = vm.startupChannel.pref(null)
     val updateOnStart = s.updateCheckOnStart.pref(true)
     val proxy = s.proxyConfig.pref(tv.own.owntv.core.network.ProxyConfig())
@@ -612,6 +614,17 @@ private fun appSections(vm: SettingsViewModel): List<SettingSection> {
                     "brand_accent", MobileIcons.Palette, stringResource(R.string.settings_brand_accent),
                     stringResource(R.string.settings_line_brand_accent), brandAccent,
                 ) { vm.edit { setBrandAccentTriangle(it) } },
+                // Guavaplayer: Simple (big tiles, four places, opens on the last channel) or Full.
+                choiceItem(
+                    "guava_display_mode", MobileIcons.Home, g, stringResource(R.string.settings_display_mode),
+                    stringResource(R.string.settings_display_mode_description), null,
+                    listOf(
+                        SettingsChoice(true, stringResource(R.string.settings_display_mode_simple)),
+                        SettingsChoice(false, stringResource(R.string.settings_display_mode_full)),
+                    ),
+                    guavaSimple, false,
+                    { on -> tv.own.owntv.mobile.guava.GuavaSettings.setSimpleMode(guavaPid, on) },
+                ),
                 choiceItem(
                     "app_startup", MobileIcons.Home, g, stringResource(R.string.settings_app_startup),
                     stringResource(R.string.settings_app_startup_description), stringResource(R.string.settings_help_startup),

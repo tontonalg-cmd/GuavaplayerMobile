@@ -99,6 +99,7 @@ class OwnTVMobileApp : Application(), androidx.work.Configuration.Provider {
         // the whole download.
         // Guavaplayer: updates come from this fork's GitHub Releases.
         CoreBuildInfo.releaseRepo = "tontonalg-cmd/GuavaplayerMobile"
+        tv.own.owntv.mobile.guava.GuavaSettings.init(this)
         // Fixed for this process before any player exists: the setting applies only after a restart.
         tv.own.owntv.core.player.FfmpegAudioSetting.load(this)
         // First thing after the context exists: a crash from here on leaves a trace on disk instead
