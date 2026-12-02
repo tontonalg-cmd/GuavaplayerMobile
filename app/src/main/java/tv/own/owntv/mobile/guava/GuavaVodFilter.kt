@@ -143,11 +143,11 @@ object GuavaVodFilter {
         val args = mutableListOf<Any>()
         val src = sourceIds.ifEmpty { listOf(-1L) }
         val cats = categoryIds.ifEmpty { listOf(-1L) }
-        args += src; args += cats
+        args.addAll(src); args.addAll(cats)
         var sql = "FROM $table WHERE sourceId IN (${src.joinToString(",") { "?" }}) AND categoryId IN (${cats.joinToString(",") { "?" }})"
         if (query.isNotBlank()) {
             sql += " AND nameKey LIKE '%' || ? || '%'"
-            args += query.lowercase(Locale.ROOT)
+            args.add(query.lowercase(Locale.ROOT))
         }
         return sql to args
     }
