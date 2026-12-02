@@ -1,0 +1,3 @@
+- Couleur goyave dans toute l'appli
+- Texte plus grand, plus facile à lire
+- Fenêtre de mise à jour plus lisible

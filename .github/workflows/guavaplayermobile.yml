@@ -92,11 +92,13 @@ jobs:
       - name: Release notes
         if: steps.sign.outputs.signed == 'true'
         run: |
-          {
-            echo "GuavaplayerMobile build ${{ steps.ver.outputs.n }} (version 0.1.${{ steps.ver.outputs.n }})"
-            echo
-            git log -1 --format=%B | grep -v -e '^Co-Authored-By:' -e '^Claude-Session:'
-          } > dist/RELEASE_NOTES.md
+          # What the app's update window shows: .guava/nouveautes.md, plain words for the person updating
+          # (kept up to date with each change). The commit message only when that file is missing.
+          if [ -s .guava/nouveautes.md ]; then
+            cp .guava/nouveautes.md dist/RELEASE_NOTES.md
+          else
+            git log -1 --format=%B | grep -v -e '^Co-Authored-By:' -e '^Claude-Session:' > dist/RELEASE_NOTES.md
+          fi
           cat dist/RELEASE_NOTES.md
 
       - name: Publish GitHub Release

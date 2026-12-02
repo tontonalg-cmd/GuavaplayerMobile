@@ -92,54 +92,52 @@ fun UpdateSheet(onDismiss: () -> Unit, checkOnOpen: Boolean = false) {
                 }
 
                 is UpdateManager.State.Available -> {
+                    // Guavaplayer (mockup 15): big version line, the notes in plain text at 16, big buttons.
                     Text(
                         text = stringResource(
                             R.string.update_available_version,
                             s.info.version,
                             manager.currentVersion,
                         ),
-                        style = tv.own.owntv.mobile.ui.stage.stageText(13.5f, 500),
+                        style = tv.own.owntv.mobile.ui.stage.stageText(17f, 600),
                         color = tv.own.owntv.mobile.ui.stage.LocalStagePalette.current.text,
                     )
                     if (s.info.notes.isNotBlank()) {
-                        Spacer(Modifier.height(MobileDimens.GapSmall))
+                        Spacer(Modifier.height(MobileDimens.GapMedium))
                         Text(
                             text = stringResource(R.string.update_whats_new),
-                            style = tv.own.owntv.mobile.ui.stage.stageText(14f, 700),
+                            style = tv.own.owntv.mobile.ui.stage.stageText(18f, 800),
                             color = tv.own.owntv.mobile.ui.stage.LocalStagePalette.current.text,
                         )
                         Spacer(Modifier.height(MobileDimens.GapSmall))
                         Text(
                             text = renderReleaseNotes(s.info.notes),
-                            style = tv.own.owntv.mobile.ui.stage.stageText(12f, 500),
-                            color = tv.own.owntv.mobile.ui.stage.LocalStagePalette.current.dim,
+                            style = tv.own.owntv.mobile.ui.stage.stageText(16f, 500),
+                            color = tv.own.owntv.mobile.ui.stage.LocalStagePalette.current.text,
                             // Capped and scrolled so Update / Later stay on screen, as on the
                             // television — a sheet that grows past its buttons is a sheet with no
                             // way to act on it.
                             modifier = Modifier
                                 .heightIn(
-                                    max = (windowHeightDp().dp - 300.dp)
-                                        .coerceIn(96.dp, 280.dp),
+                                    max = (windowHeightDp().dp - 320.dp)
+                                        .coerceIn(120.dp, 360.dp),
                                 )
                                 .verticalScroll(rememberScrollState()),
                         )
                     }
                     Spacer(Modifier.height(MobileDimens.GapMedium))
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(MobileDimens.GapSmall),
-                    ) {
-                        StageButton(
-                            text = stringResource(R.string.update_later),
-                            onClick = onDismiss,
-                        )
-                        Spacer(Modifier.weight(1f))
-                        StageButton(
-                            text = stringResource(R.string.update_now),
-                            onClick = { manager.downloadAndInstall() },
-                            style = StageButtonStyle.PRIMARY,
-                        )
-                    }
+                    StageButton(
+                        text = stringResource(R.string.update_now),
+                        onClick = { manager.downloadAndInstall() },
+                        style = StageButtonStyle.PRIMARY,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(MobileDimens.GapSmall))
+                    StageButton(
+                        text = stringResource(R.string.update_later),
+                        onClick = onDismiss,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
 
                 is UpdateManager.State.Downloading -> {

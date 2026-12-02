@@ -40,6 +40,11 @@ class ShellViewModel(
     private val customize: CustomizationStore,
 ) : ViewModel() {
 
+    init {
+        // Guavaplayer's defaults (text 115 %, goyave accent), once per install.
+        viewModelScope.launch { runCatching { tv.own.owntv.mobile.guava.GuavaSettings.applyDefaultsOnce(settings) } }
+    }
+
     /** Core's rule, unchanged — the same set the TV app's rail is built from. */
     val visibleSections: StateFlow<Set<MainSection>> = navVisibility.visibleSections()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MainSection.allBrowse)
