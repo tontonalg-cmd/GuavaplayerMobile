@@ -1,0 +1,43 @@
+name: Mise à jour OwnTV
+
+# Every night, prepares OwnTV's new version merged into Guavaplayer on the branch "owntv-sync" and opens
+# a pull request to approve (see tools/guava/owntv_sync.sh). Nothing reaches main without that approval.
+on:
+  schedule:
+    - cron: '37 2 * * *'   # 02:37 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: owntv-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Merge OwnTV, check, propose
+        env:
+          UPSTREAM_URL: https://github.com/ahXN00/owntv_mobile
+          GRADLE_TASK: assembleStandardRelease
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/guava/owntv_sync.sh
