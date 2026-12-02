@@ -161,6 +161,13 @@ fun LibraryScreen(
     var menuFor by remember { mutableStateOf<VodItem?>(null) }
     var sortOpen by remember { mutableStateOf(false) }
     var categoriesOpen by remember { mutableStateOf(false) }
+    // Guavaplayer (mockup 16): languages to tick above the grid, genres to tick from the crumb on "All".
+    var genresOpen by remember { mutableStateOf(false) }
+    val guava = if (movies) vm.guavaMovies else vm.guavaSeries
+    val guavaLangOptions by guava.langOptions.collectAsStateWithLifecycle()
+    val guavaLangs by guava.langs.collectAsStateWithLifecycle()
+    val guavaGenres by guava.genreOptions.collectAsStateWithLifecycle()
+    val guavaOn = vm.guavaAvailable && guavaLangOptions.isNotEmpty()
     var categoryMenuFor by remember { mutableStateOf<VodCategory?>(null) }
     var restoreFor by remember { mutableStateOf<VodCategory?>(null) }
     val lock = tv.own.owntv.mobile.ui.categorylock.rememberCategoryLock(
@@ -202,7 +209,10 @@ fun LibraryScreen(
     // A category the PIN has not opened names no count: how much it holds is the lock's business.
     val countText = if (categories.firstOrNull { it.key == selected }?.sealed == true) null
     else groupedCountText(if (movies) R.plurals.content_vod_title_count else R.plurals.content_vod_series_count, count)
-    ProvidePageCrumb { owner -> PageCrumb(categoryLabel, countText, owner = owner) { categoriesOpen = true } }
+    val onAll = guavaOn && selected == LiveKey.All
+    val genresOff = guavaGenres.count { !it.on }
+    val crumbLabel = if (onAll && genresOff > 0) stringResource(R.string.guava_genres_count, guavaGenres.size - genresOff, guavaGenres.size) else categoryLabel
+    ProvidePageCrumb { owner -> PageCrumb(crumbLabel, countText, owner = owner) { if (onAll) genresOpen = true else categoriesOpen = true } }
 
     // A show's list row says how many seasons it has — read for the rows on screen only.
     if (!movies && viewMode == SettingsRepository.VodViewMode.LIST) {
@@ -224,13 +234,21 @@ fun LibraryScreen(
         ?: (maxWidth.value.toInt() / (if (twoPane) WIDE_COLUMN_WIDTH_DP else COLUMN_WIDTH_DP)).coerceIn(MIN_COLUMNS, MAX_COLUMNS)
 
     Column(Modifier.fillMaxSize()) {
+        if (guavaOn) {
+            GuavaLangChips(
+                options = guavaLangOptions,
+                ticked = guavaLangs,
+                onToggle = guava::toggleLang,
+                modifier = Modifier.padding(top = TOOLS_TOP),
+            )
+        }
         if (switchTabs.size > 1) {
             StageSegmented(
                 options = switchTabs.map { stringResource(if (it == LibraryTab.MOVIES) R.string.common_nav_movies else R.string.common_nav_series) },
                 selected = switchTabs.indexOf(tab).coerceAtLeast(0),
                 onSelect = { vm.select(switchTabs[it]) },
                 fill = true,
-                modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = TOOLS_TOP),
+                modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = if (guavaOn) 12.dp else TOOLS_TOP),
             )
         }
         // `.tools`: the search field takes the room, then the order and Grid | List at the right. No categories
@@ -354,6 +372,18 @@ fun LibraryScreen(
         )
     } else {
         Box(modifier) { listPane() }
+    }
+
+    if (genresOpen) {
+        GuavaGenresSheet(
+            langs = guavaLangs,
+            genres = guavaGenres,
+            countText = countText.orEmpty(),
+            onGenre = guava::setGenre,
+            onAll = guava::setAllGenres,
+            onOneCategory = { genresOpen = false; categoriesOpen = true },
+            onDismiss = { genresOpen = false },
+        )
     }
 
     if (categoriesOpen) {

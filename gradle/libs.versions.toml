@@ -19,6 +19,9 @@ work = "2.11.2"
 
 # --- Paging ---
 paging = "3.5.1"
+# Guavaplayer: Room on the compile path for the Library language/genre filter (GuavaVodFilter); same
+# version as OwnTV_Core's, which ships it at runtime.
+room = "2.8.5"
 # Correct squircle maths for the Aurora glass. Hand-rolled continuous curvature looks wrong at
 # small radii, and this is the supported implementation of it.
 graphicsShapes = "1.1.0"
@@ -110,6 +113,7 @@ androidx-work-runtime = { group = "androidx.work", name = "work-runtime-ktx", ve
 # Paging — core's DAOs return PagingSource for the big catalogs (170k+ movies).
 androidx-paging-runtime = { group = "androidx.paging", name = "paging-runtime", version.ref = "paging" }
 androidx-paging-compose = { group = "androidx.paging", name = "paging-compose", version.ref = "paging" }
+androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
 
 # Coroutines
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }

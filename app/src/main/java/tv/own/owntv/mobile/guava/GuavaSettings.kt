@@ -60,4 +60,31 @@ object GuavaSettings {
         }
         p.edit().putBoolean(DEFAULTS_M1_KEY, true).apply()
     }
+
+    // ---- Library filter (mockup 16): ticked languages and unticked genres, per profile and per tab. ----
+
+    private fun langsKey(profileId: Long, series: Boolean) = "vod_langs_${profileId}_${if (series) "s" else "m"}"
+    private fun genresOffKey(profileId: Long, series: Boolean) = "vod_genres_off_${profileId}_${if (series) "s" else "m"}"
+
+    /** null until chosen: the Library then starts on French when the playlist has it. */
+    fun vodLangs(profileId: Long, series: Boolean): Set<String>? = prefs?.getStringSet(langsKey(profileId, series), null)?.toSet()
+    fun setVodLangs(profileId: Long, series: Boolean, langs: Set<String>) {
+        prefs?.edit()?.putStringSet(langsKey(profileId, series), langs)?.apply()
+    }
+    fun vodGenresOff(profileId: Long, series: Boolean): Set<String> = prefs?.getStringSet(genresOffKey(profileId, series), null)?.toSet() ?: emptySet()
+    fun setVodGenresOff(profileId: Long, series: Boolean, off: Set<String>) {
+        prefs?.edit()?.putStringSet(genresOffKey(profileId, series), off)?.apply()
+    }
+
+    /** Emits on every change of the Library filter of [profileId]. */
+    fun vodFilterChanges(profileId: Long): Flow<Int> = callbackFlow {
+        val p = prefs
+        var n = 0
+        trySend(n)
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key != null && (key.startsWith("vod_langs_${profileId}_") || key.startsWith("vod_genres_off_${profileId}_"))) trySend(++n)
+        }
+        p?.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { p?.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
 }
