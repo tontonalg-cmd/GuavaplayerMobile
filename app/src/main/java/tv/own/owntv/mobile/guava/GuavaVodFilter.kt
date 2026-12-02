@@ -79,10 +79,40 @@ object GuavaVodFilter {
         Normalizer.normalize(text, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
             .lowercase(Locale.ROOT).replace("&", "").replace("+", "plus").replace(Regex("[^a-z0-9]"), "")
 
+    /**
+     * Language codes recognised anywhere in a name ("SÉRIES FR - NETFLIX", "NETFLIX [EN]", "|DE| KRIMI"),
+     * when the name does not start with one. Upper case only, so ordinary words never count.
+     */
+    private val knownLangs = setOf(
+        "FR", "EN", "US", "UK", "GB", "DE", "IT", "ES", "PT", "BR", "NL", "BE", "CH", "QC", "CA", "AR", "TR", "PL",
+        "RU", "AL", "GR", "RO", "HU", "CZ", "SK", "SE", "NO", "DK", "FI", "IN", "PK", "IR", "KU", "AF", "MA", "DZ",
+        "TN", "LAT", "MX", "JP", "KR", "CN", "ASIA", "AFR", "ENG", "FRA", "VF", "VFF", "VOSTFR", "ESP", "GER", "ITA",
+        "ARA", "EX", "YU", "BG", "UA", "IL", "HR", "RS", "BA", "MK", "SI", "LT", "LV", "EE", "AM", "AZ", "GE",
+    )
+    private val token = Regex("""[A-Z]{2,6}""")
+
+    /** Words that only say "this is a series / a film", dropped before reading the genre. */
+    private val filler = Regex("""(?i)\b(s[ée]ries?|films?|movies?|vod|tv)\b""")
+
     fun parse(categoryName: String): Parsed {
-        val m = prefix.find(categoryName.trim())
-        val code = m?.groupValues?.get(1)?.takeIf { it !in notLanguages }?.let { langAliases[it] ?: it }
-        val rest = (if (code != null) m!!.groupValues[2] else categoryName).trim()
+        val name = categoryName.trim()
+        val m = prefix.find(name)
+        var code = m?.groupValues?.get(1)?.takeIf { it !in notLanguages }?.let { langAliases[it] ?: it }
+        var rest = if (code != null) m!!.groupValues[2] else name
+        if (code == null) {
+            // No leading code: the first known code standing alone anywhere in the name.
+            val hit = token.findAll(name).firstOrNull { t ->
+                t.value in knownLangs &&
+                    (t.range.first == 0 || !name[t.range.first - 1].isLetter()) &&
+                    (t.range.last == name.lastIndex || !name[t.range.last + 1].isLetter())
+            }
+            if (hit != null) {
+                code = langAliases[hit.value] ?: hit.value
+                rest = name.removeRange(hit.range)
+            }
+        }
+        rest = rest.replace(filler, " ").trim(' ', '-', '|', ':', '[', ']', '(', ')', '/', '.', '•', '·').trim()
+        if (rest.isEmpty()) rest = name
         val words = normalise(rest)
         val known = genres[words]
             ?: genres.entries.firstOrNull { (w, _) -> w.length >= 4 && words.startsWith(w) }?.value

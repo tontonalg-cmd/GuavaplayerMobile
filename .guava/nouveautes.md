@@ -1,4 +1,3 @@
-- Bibliothèque : choisissez une ou plusieurs langues (FR, EN…) au lieu d'une seule catégorie
-- Genres à cocher ou décocher (Enfants, Science-fiction, Western…), en français et en anglais à la fois
-- Couleur goyave dans toute l'appli
-- Texte plus grand, fenêtre de mise à jour plus lisible
+- Bibliothèque : les langues s'affichent aussi pour les Séries
+- Langues et genres à cocher au lieu d'une seule catégorie
+- Couleur goyave et texte plus grand
