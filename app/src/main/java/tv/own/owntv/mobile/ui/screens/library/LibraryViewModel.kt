@@ -203,6 +203,99 @@ class LibraryViewModel(
         AdultCategoryClassifier.hiddenCategoryIds(cats, cust.hiddenCategories, profile?.isKids == true)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
+    // ---- Guavaplayer (mockup 16): languages and genres to tick, applied to "All". One per tab, so
+    // switching tabs never re-filters the other tab's grid with the wrong categories. ----
+
+    private val guavaDb: tv.own.owntv.core.database.OwnTVDatabase by lazy {
+        org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.database.OwnTVDatabase>()
+    }
+
+    inner class GuavaTabFilter(private val type: MediaType) {
+        private val series = type == MediaType.SERIES
+        private val pid: StateFlow<Long> = ctx.map { it.profileId }.distinctUntilChanged()
+            .stateIn(viewModelScope, SharingStarted.Eagerly, -1L)
+        private val tick = pid.flatMapLatest { tv.own.owntv.mobile.guava.GuavaSettings.vodFilterChanges(it) }
+
+        val categories: StateFlow<List<Pair<Long, String>>> = ctx.flatMapLatest { c ->
+            if (c.profileId < 0) flowOf(emptyList()) else categoryDao.observe(c.sourceIdsFor(type), type)
+        }.map { cats -> cats.map { it.id to it.name } }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+        private val counts: StateFlow<Map<Long, Int>> = ctx.flatMapLatest { c ->
+            val ids = c.sourceIdsFor(type).ifEmpty { listOf(-1L) }
+            if (c.profileId < 0) flowOf(emptyList())
+            else if (series) seriesDao.observeCountsByCategory(ids) else movieDao.observeCountsByCategory(ids)
+        }.map { rows -> rows.associate { it.categoryId to it.itemCount } }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+        /** The languages found in the category names, French first. */
+        val langOptions: StateFlow<List<tv.own.owntv.mobile.guava.GuavaVodFilter.LangOption>> = combine(categories, counts) { cats, n ->
+            val byLang = linkedMapOf<String, Int>()
+            cats.forEach { (id, name) ->
+                tv.own.owntv.mobile.guava.GuavaVodFilter.parse(name).lang?.let { byLang[it] = (byLang[it] ?: 0) + (n[id] ?: 0) }
+            }
+            tv.own.owntv.mobile.guava.GuavaVodFilter.orderLangs(byLang.map { (k, v) -> tv.own.owntv.mobile.guava.GuavaVodFilter.LangOption(k, v) })
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+        /** Ticked languages; empty = all. Never chosen: French when the playlist has it. */
+        val langs: StateFlow<Set<String>> = combine(pid, tick, langOptions) { p, _, options ->
+            val codes = options.map { it.code }.toSet()
+            val stored = tv.own.owntv.mobile.guava.GuavaSettings.vodLangs(p, series)
+            (stored ?: if ("FR" in codes) setOf("FR") else emptySet()).filter { it in codes }.toSet()
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+        val genresOff: StateFlow<Set<String>> = combine(pid, tick) { p, _ ->
+            tv.own.owntv.mobile.guava.GuavaSettings.vodGenresOff(p, series)
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+        /** The categories "All" keeps, or null when the filter keeps everything. */
+        val allowed: StateFlow<Set<Long>?> = combine(categories, langs, genresOff) { cats, l, off ->
+            if (cats.isEmpty()) null else tv.own.owntv.mobile.guava.GuavaVodFilter.allowedCategories(cats, l, off)
+        }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+        val genreOptions: StateFlow<List<tv.own.owntv.mobile.guava.GuavaVodFilter.GenreOption>> =
+            combine(categories, counts, langs, genresOff) { cats, n, l, off ->
+                tv.own.owntv.mobile.guava.GuavaVodFilter.genreOptions(cats, n, l, off)
+            }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+        fun toggleLang(code: String?) {
+            val p = pid.value
+            if (p < 0) return
+            val now = langs.value
+            val next = when {
+                code == null -> emptySet()
+                code in now -> now - code
+                else -> now + code
+            }
+            tv.own.owntv.mobile.guava.GuavaSettings.setVodLangs(p, series, next)
+            if (selected.value != LiveKey.All) select(LiveKey.All)
+        }
+
+        fun setGenre(key: String, on: Boolean) {
+            val p = pid.value
+            if (p < 0) return
+            val off = genresOff.value
+            tv.own.owntv.mobile.guava.GuavaSettings.setVodGenresOff(p, series, if (on) off - key else off + key)
+        }
+
+        fun setAllGenres(on: Boolean) {
+            val p = pid.value
+            if (p < 0) return
+            val shown = genreOptions.value.map { it.key }.toSet()
+            val off = genresOff.value
+            tv.own.owntv.mobile.guava.GuavaSettings.setVodGenresOff(p, series, if (on) off - shown else off + shown)
+        }
+    }
+
+    val guavaMovies = GuavaTabFilter(MediaType.MOVIE)
+    val guavaSeries = GuavaTabFilter(MediaType.SERIES)
+
+    /** The filter of the tab on screen. */
+    val guavaFilter: GuavaTabFilter get() = if (_tab.value == LibraryTab.SERIES) guavaSeries else guavaMovies
+
+    /** "All" with the filter on: the allowed categories, less the ones this profile does not see. */
+    private fun guavaAllowedNow(allowed: Set<Long>?, hidden: Set<Long>): Set<Long>? = allowed?.minus(hidden)
+
     // Eagerly: nothing collects it, it is only read as `.value` (the pager, Move, restore) — shared
     // "while subscribed" it stayed empty and Move was never offered in a folder (Live TV had the same fix).
     private val folderContextKeys: StateFlow<Map<Long, String>> = vodCategories
@@ -320,10 +413,22 @@ class LibraryViewModel(
     /** How many items the current selection holds — the one whole-list question the screen asks. */
     val count: StateFlow<Int> = combine(mediaType, selected, ctx, hiddenCategoryIds, ::Counted)
         .combine(sealedCategoryIds) { counted, sealed -> counted to sealed }
-        .flatMapLatest { (counted, sealed) ->
+        .combine(combine(guavaMovies.allowed, guavaSeries.allowed) { m, s -> m to s }) { a, b -> a to b }
+        .flatMapLatest { (pair, guava) ->
+            val (counted, sealed) = pair
             val (type, key, c, hidden) = counted
+            val allowed = guavaAllowedNow(if (type == MediaType.SERIES) guava.second else guava.first, hidden + sealed)
             when {
                 c.profileId < 0 -> flowOf(0)
+                key == LiveKey.All && allowed != null -> kotlinx.coroutines.flow.flow {
+                    emit(
+                        runCatching {
+                            tv.own.owntv.mobile.guava.GuavaVodFilter.count(
+                                guavaDb, if (type == MediaType.SERIES) "series" else "movies", c.sourceIdsFor(type), allowed,
+                            )
+                        }.getOrDefault(0),
+                    )
+                }
                 type == MediaType.MOVIE ->
                     movieCountFlow(key, c.profileId, c.sourceIdsFor(type), hidden, movieDao, customCategoryDao, sealed)
                 else ->
@@ -346,6 +451,8 @@ class LibraryViewModel(
         val hidden: Set<Long>,
         val query: String = "",
         val sort: SettingsRepository.SortMode = SettingsRepository.SortMode.PLAYLIST,
+        /** Guavaplayer's language/genre filter on "All"; null = off. */
+        val allowed: Set<Long>? = null,
     )
 
     private val _query = MutableStateFlow("")
@@ -362,18 +469,26 @@ class LibraryViewModel(
      * used to be read once, when the pager was made — so picking another one in the sheet re-sorted
      * nothing until something else happened to rebuild the list.
      */
-    private fun args(selected: Flow<LiveKey>, sort: Flow<SettingsRepository.SortMode>): Flow<Args> =
+    private fun args(selected: Flow<LiveKey>, sort: Flow<SettingsRepository.SortMode>, allowed: Flow<Set<Long>?>): Flow<Args> =
         combine(selected, ctx, customOnceRead.filterNotNull(), hiddenCategoryIds, ::Args)
             .combine(orderedContexts) { args, _ -> args }
             .combine(_query.debounce(SEARCH_DEBOUNCE_MS)) { args, q -> args.copy(query = q.trim()) }
             .combine(sort) { args, s -> args.copy(sort = s) }
+            .combine(allowed) { args, a -> args.copy(allowed = a) }
 
     /** The films of the current selection. Collected only while the Movies tab is on screen. */
     val movies: Flow<PagingData<VodItem>> =
-        args(_selectedMovies, settings.sortMovies)
-            .flatMapLatest { (key, c, cust, hidden, query, sort) ->
+        args(_selectedMovies, settings.sortMovies, guavaMovies.allowed)
+            .flatMapLatest { (key, c, cust, hidden, query, sort, allowed) ->
                 if (c.profileId < 0) {
                     flowOf(PagingData.empty())
+                } else if (key == LiveKey.All && allowed != null) {
+                    Pager(pagingConfig()) {
+                        tv.own.owntv.mobile.guava.GuavaVodFilter.movies(guavaDb, movieDao, c.sourceIdsFor(MediaType.MOVIE), allowed, query, sort)
+                    }.flow.map { paging ->
+                        paging.customized(key, cust, hidden, { CustomizeKeys.movie(it) }, { it.categoryId })
+                            .map { m -> m.asItem(cust) }
+                    }
                 } else {
                     Pager(pagingConfig()) {
                         moviePagingSource(
@@ -397,10 +512,17 @@ class LibraryViewModel(
 
     /** [movies] for shows. */
     val series: Flow<PagingData<VodItem>> =
-        args(_selectedSeries, settings.sortSeries)
-            .flatMapLatest { (key, c, cust, hidden, query, sort) ->
+        args(_selectedSeries, settings.sortSeries, guavaSeries.allowed)
+            .flatMapLatest { (key, c, cust, hidden, query, sort, allowed) ->
                 if (c.profileId < 0) {
                     flowOf(PagingData.empty())
+                } else if (key == LiveKey.All && allowed != null) {
+                    Pager(pagingConfig()) {
+                        tv.own.owntv.mobile.guava.GuavaVodFilter.series(guavaDb, seriesDao, c.sourceIdsFor(MediaType.SERIES), allowed, query, sort)
+                    }.flow.map { paging ->
+                        paging.customized(key, cust, hidden, { CustomizeKeys.series(it) }, { it.categoryId })
+                            .map { s -> s.asItem(cust) }
+                    }
                 } else {
                     Pager(pagingConfig()) {
                         seriesPagingSource(
@@ -567,6 +689,9 @@ class LibraryViewModel(
      * remembered category, or opening Favourites would move the Library tab too.
      */
     private var lockedKey: LiveKey? = null
+
+    /** Guavaplayer's language/genre filter is the Library's, not Favourites' or History's. */
+    val guavaAvailable: Boolean get() = lockedKey == null
 
     /** What the Library tab was showing before the pin, so [unlock] can put it back. Both halves,
      *  because Movies and Series remember their category separately. */

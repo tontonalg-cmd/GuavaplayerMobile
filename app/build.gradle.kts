@@ -346,6 +346,7 @@ dependencies {
     // Paging — core's catalog DAOs return PagingSource.
     implementation(libs.androidx.paging.runtime)
     implementation(libs.androidx.paging.compose)
+    implementation(libs.androidx.room.runtime)
 
     // Image loading
     // Media3's SubtitleView, for the image subtitles the engine renders through ExoPlayer.
