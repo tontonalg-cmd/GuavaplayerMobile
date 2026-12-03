@@ -65,4 +65,22 @@
     <string name="guava_genre_showtime">Showtime</string>
     <string name="guava_genre_starwars">Star Wars</string>
     <string name="guava_genre_asia">Asie</string>
+    <string name="guava_genre_football">Football</string>
+    <string name="guava_genre_basketball">Basket</string>
+    <string name="guava_genre_hockey">Hockey</string>
+    <string name="guava_genre_baseball">Baseball</string>
+    <string name="guava_genre_rugby">Rugby</string>
+    <string name="guava_genre_americanfootball">Football américain</string>
+    <string name="guava_genre_fight">Sports de combat</string>
+    <string name="guava_genre_motorsport">Sports mécaniques</string>
+    <string name="guava_genre_golf">Golf</string>
+    <string name="guava_genre_cycling">Cyclisme</string>
+    <string name="guava_genre_handball">Handball</string>
+    <string name="guava_genre_tennis">Tennis</string>
+    <string name="guava_genre_afl">Football australien</string>
+    <string name="guava_genre_classics">Classiques</string>
+    <string name="guava_genre_martial">Arts martiaux</string>
+    <string name="guava_genre_top">Top / IMDb</string>
+    <string name="guava_genre_saga">Sagas et collections</string>
+    <string name="guava_genre_ad">Audiodescription</string>
 </resources>

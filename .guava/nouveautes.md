@@ -1,3 +1,3 @@
-- Bibliothèque : les catégories en plusieurs langues (MULTI, BE | FR…) apparaissent avec chaque langue
-- Genres mieux regroupés : Kinder, Bambini → Enfants ; Br Netflix → Netflix ; la qualité (4K, Dolby…) n'est plus dans le nom
-- Langues et genres à cocher au lieu d'une seule catégorie
+- Genres encore mieux rangés : sports regroupés (Football, Basket, Sports mécaniques…), années → Nouveautés ou Classiques
+- Genres en allemand, italien, portugais rangés avec leurs équivalents (Weihnachts → Noël, Terror → Horreur…)
+- Catégories en plusieurs langues (MULTI, BE | FR…) visibles avec chaque langue
