@@ -61,4 +61,11 @@
     <string name="guava_genre_standup">Stand-up</string>
     <string name="guava_genre_general">General</string>
     <string name="guava_genre_reality">Reality TV</string>
+    <string name="guava_genre_hbo">HBO Max</string>
+    <string name="guava_genre_paramount">Paramount+</string>
+    <string name="guava_genre_discovery">Discovery+</string>
+    <string name="guava_genre_marvel">Marvel</string>
+    <string name="guava_genre_showtime">Showtime</string>
+    <string name="guava_genre_starwars">Star Wars</string>
+    <string name="guava_genre_asia">Asian</string>
 </resources>

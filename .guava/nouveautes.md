@@ -1,3 +1,3 @@
-- Bibliothèque : les langues s'affichent aussi pour les Séries
+- Bibliothèque : les catégories en plusieurs langues (MULTI, BE | FR…) apparaissent avec chaque langue
+- Genres mieux regroupés : Kinder, Bambini → Enfants ; Br Netflix → Netflix ; la qualité (4K, Dolby…) n'est plus dans le nom
 - Langues et genres à cocher au lieu d'une seule catégorie
-- Couleur goyave et texte plus grand
