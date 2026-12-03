@@ -163,6 +163,8 @@ internal fun GuavaGenresSheet(
 /** The name of a genre: translated for the ones the table knows, the provider's own words otherwise. */
 @Composable
 private fun genreName(g: GuavaVodFilter.GenreOption): String = when (g.key) {
+    "general" -> stringResource(R.string.guava_genre_general)
+    "reality" -> stringResource(R.string.guava_genre_reality)
     "kids" -> stringResource(R.string.guava_genre_kids)
     "animation" -> stringResource(R.string.guava_genre_animation)
     "action" -> stringResource(R.string.guava_genre_action)

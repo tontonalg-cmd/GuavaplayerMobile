@@ -59,4 +59,6 @@
     <string name="guava_genre_prime">Prime Video</string>
     <string name="guava_genre_apple">Apple TV+</string>
     <string name="guava_genre_standup">Stand-up</string>
+    <string name="guava_genre_general">General</string>
+    <string name="guava_genre_reality">Reality TV</string>
 </resources>

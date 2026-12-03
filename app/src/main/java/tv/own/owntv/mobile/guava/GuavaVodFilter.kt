@@ -66,7 +66,8 @@ object GuavaVodFilter {
         g("biography", "biographie", "biography", "biopic")
         g("family", "famille", "family", "familial")
         g("mystery", "mystere", "mystery")
-        g("new", "nouveautes", "nouveaute", "new", "newreleases", "latest", "recent", "recents")
+        g("reality", "realityshow", "realityshows", "realite", "telerealite", "reality", "realitytv")
+        g("new", "dernierajout", "derniersajouts", "dernierajouts", "ajoutsrecents", "lastadded", "recentlyadded", "nouveautes", "nouveaute", "new", "newreleases", "latest", "recent", "recents")
         g("4k", "4k", "uhd", "4kuhd")
         g("netflix", "netflix")
         g("disney", "disney", "disneyplus")
@@ -91,6 +92,24 @@ object GuavaVodFilter {
     )
     private val token = Regex("""[A-Z]{2,6}""")
 
+    /**
+     * Country and language names written out ("FRANCE NETFLIX", "Deutsch Kids", "ITALIA AZIONE"), matched as
+     * whole words without accents or case. Tried before the codes.
+     */
+    private val langWords = mapOf(
+        "france" to "FR", "french" to "FR", "francais" to "FR", "francaise" to "FR",
+        "english" to "EN", "anglais" to "EN", "england" to "EN", "usa" to "US", "america" to "US",
+        "germany" to "DE", "deutsch" to "DE", "deutschland" to "DE", "allemand" to "DE", "german" to "DE",
+        "italia" to "IT", "italy" to "IT", "italian" to "IT", "italien" to "IT", "italiano" to "IT",
+        "espana" to "ES", "spain" to "ES", "spanish" to "ES", "espagnol" to "ES", "espanol" to "ES",
+        "portugal" to "PT", "portugues" to "PT", "brasil" to "BR", "brazil" to "BR", "quebec" to "QC",
+        "arabic" to "AR", "arabe" to "AR", "arab" to "AR", "turkey" to "TR", "turkiye" to "TR", "turk" to "TR",
+        "netherlands" to "NL", "nederland" to "NL", "dutch" to "NL", "belgique" to "BE", "belgium" to "BE",
+        "suisse" to "CH", "schweiz" to "CH", "canada" to "CA", "polska" to "PL", "poland" to "PL",
+        "albania" to "AL", "shqip" to "AL", "greece" to "GR", "romania" to "RO", "russia" to "RU",
+    )
+    private val word = Regex("""\p{L}+""")
+
     /** Words that only say "this is a series / a film", dropped before reading the genre. */
     private val filler = Regex("""(?i)\b(s[ée]ries?|films?|movies?|vod|tv)\b""")
 
@@ -99,6 +118,14 @@ object GuavaVodFilter {
         val m = prefix.find(name)
         var code = m?.groupValues?.get(1)?.takeIf { it !in notLanguages }?.let { langAliases[it] ?: it }
         var rest = if (code != null) m!!.groupValues[2] else name
+        if (code == null) {
+            // A country or language written out ("FRANCE ENFANTS").
+            val hit = word.findAll(name).firstOrNull { langWords.containsKey(normalise(it.value)) }
+            if (hit != null) {
+                code = langWords.getValue(normalise(hit.value))
+                rest = name.removeRange(hit.range)
+            }
+        }
         if (code == null) {
             // No leading code: the first known code standing alone anywhere in the name.
             val hit = token.findAll(name).firstOrNull { t ->
@@ -112,8 +139,9 @@ object GuavaVodFilter {
             }
         }
         rest = rest.replace(filler, " ").trim(' ', '-', '|', ':', '[', ']', '(', ')', '/', '.', '•', '·').trim()
-        if (rest.isEmpty()) rest = name
-        val words = normalise(rest)
+        // Nothing left once the language is gone ("FRANCE SÉRIES"): the language's general category.
+        if (rest.isEmpty()) return Parsed(code, "general", "")
+        val words = normalise(rest).replace(Regex("""(19|20)\d\d$"""), "")
         val known = genres[words]
             ?: genres.entries.firstOrNull { (w, _) -> w.length >= 4 && words.startsWith(w) }?.value
         return if (known != null) Parsed(code, known, "")
