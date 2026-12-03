@@ -53,30 +53,48 @@ object GuavaVodFilter {
      */
     private val genres: Map<String, String> = buildMap {
         fun g(key: String, vararg words: String) { words.forEach { put(it, key) } }
-        g("kids", "kinder", "bambini", "infantil", "infantis", "ninos", "criancas", "barn", "kinderserien", "enfants", "enfant", "kids", "kid", "children", "jeunesse", "junior", "dessinsanimes", "dessinanime", "cartoon", "cartoons")
+        g("kids", "topkids", "topkidssubs", "kinder", "bambini", "infantil", "infantis", "ninos", "criancas", "barn", "kinderserien", "enfants", "enfant", "kids", "kid", "children", "jeunesse", "junior", "dessinsanimes", "dessinanime", "cartoon", "cartoons")
         g("animation", "animacao", "animazione", "animacion", "zeichentrick", "animes", "animation", "animations", "anime", "animes", "manga")
         g("action", "action", "acao", "azione", "accion")
-        g("adventure", "aventure", "aventures", "adventure", "adventures")
+        g("adventure", "avventura", "aventura", "aventure", "aventures", "adventure", "adventures")
         g("comedy", "komodie", "commedia", "comedia", "comedie", "comedies", "comedy", "humour", "humor")
-        g("drama", "dramma", "drame", "drames", "drama", "dramas")
-        g("horror", "horreur", "horror", "epouvante", "epouvantehorreur")
+        g("drama", "dramatico", "dramma", "drame", "drames", "drama", "dramas")
+        g("horror", "terror", "terrore", "horrorfilme", "horreur", "horror", "epouvante", "epouvantehorreur")
         g("thriller", "thriller", "thrillers", "suspense")
-        g("scifi", "sciencefiction", "scifi", "sf", "sciencefi")
+        g("scifi", "fantascienza", "cienciaficcion", "ficcaocientifica", "sciencefiction", "scifi", "sf", "sciencefi")
         g("western", "western", "westerns")
         g("documentary", "dokumentation", "dokumentarfilm", "doku", "documentario", "documental", "documentaire", "documentaires", "documentary", "documentaries", "docu", "docs")
         g("romance", "romance", "romantique", "romantic", "amour")
-        g("fantasy", "fantastique", "fantasy")
-        g("war", "guerre", "war")
+        g("fantasy", "fantastico", "fantastique", "fantasy")
+        g("war", "guerra", "krieg", "kriegsfilme", "guerre", "war")
         g("crime", "krimi", "policier", "policiers", "crime", "polar")
-        g("music", "musique", "music", "musical", "concert", "concerts")
+        g("music", "musica", "musik", "musique", "music", "musical", "concert", "concerts")
         g("sport", "sport", "sports")
-        g("christmas", "noel", "christmas", "xmas")
-        g("history", "histoire", "historique", "history", "historical")
-        g("biography", "biographie", "biography", "biopic")
-        g("family", "famille", "family", "familial")
+        g("football", "football", "fussball", "soccer", "calcio", "futbol", "futebol", "foot")
+        g("basketball", "basketball", "basket")
+        g("hockey", "hockey", "nhl")
+        g("baseball", "baseball", "mlb")
+        g("rugby", "rugby")
+        g("americanfootball", "americanfootball", "nfl")
+        g("fight", "ufc", "mma", "boxing", "boxe", "wwe", "catch", "wrestling", "kickboxing")
+        g("motorsport", "f1", "formula1", "formule1", "formel1", "wrc", "moto", "motogp", "nascar", "rallye", "rally", "motorsport", "sportauto", "indycar")
+        g("golf", "golf")
+        g("cycling", "cyclisme", "cycling", "velo")
+        g("handball", "handball")
+        g("tennis", "tennis")
+        g("afl", "afl", "australianfootball")
+        g("classics", "classiques", "classique", "classico", "classici", "classic", "classics", "vieille", "vieux", "oldies", "retro")
+        g("martial", "artmartiaux", "artsmartiaux", "martialarts", "kungfu", "combat")
+        g("top", "top", "imdb", "imdbtop", "imdbtop100", "imdbtop250", "top100", "top250")
+        g("saga", "saga", "sagas", "ensaga", "collection", "collections")
+        g("ad", "description", "audiodescription")
+        g("christmas", "weihnachten", "weihnachts", "weihnachtsfilme", "natale", "navidad", "natal", "noel", "christmas", "xmas")
+        g("history", "storico", "storia", "historia", "historico", "histoire", "historique", "history", "historical")
+        g("biography", "biografico", "biografia", "biografie", "biographie", "biography", "biopic")
+        g("family", "familia", "familie", "famiglia", "famille", "family", "familial")
         g("mystery", "mystere", "mystery")
         g("reality", "realityshow", "realityshows", "realite", "telerealite", "reality", "realitytv")
-        g("new", "dernierajout", "derniersajouts", "dernierajouts", "ajoutsrecents", "lastadded", "recentlyadded", "nouveautes", "nouveaute", "new", "newreleases", "latest", "recent", "recents")
+        g("new", "ledernierajoute", "ledrenierajoutee", "dernierajoutee", "derniersajoutes", "novidades", "neuheiten", "novita", "dernierajout", "derniersajouts", "dernierajouts", "ajoutsrecents", "lastadded", "recentlyadded", "nouveautes", "nouveaute", "new", "newreleases", "latest", "recent", "recents")
         g("4k", "4k", "uhd", "4kuhd")
         g("netflix", "netflix")
         g("hbo", "hbomax", "hbo", "max")
@@ -127,13 +145,13 @@ object GuavaVodFilter {
     private val word = Regex("""\p{L}+""")
 
     /** Words that only say "this is a series / a film", dropped before reading the genre. */
-    private val filler = Regex("""(?i)\b(s[ée]ries?|films?|movies?|vod|tv)\b""")
+    private val filler = Regex("""(?i)\b(s[ée]ries?|films?|filmes?|movies?|pel[ií]culas?|vod|tv)\b""")
 
     /** Decoration some providers put in names: superscripts, small capitals, modifier letters (« ⁴ᴷ ᴴᴰᴿ »). */
     private val decoration = Regex("""[\u0250-\u02FF\u1D00-\u1DBF\u2070-\u209F\u00B2\u00B3\u00B9]+""")
 
     /** Picture/sound quality words: not a genre. */
-    private val quality = Regex("""(?i)(?<![\p{L}\d])(4k|8k|uhd|fhd|hd|sd|hdr10\+?|hdr|dv|dolby|vision|audio|atmos|hevc|h\.?26[45]|x26[45]|\d{3,4}p|3d)(?![\p{L}\d])""")
+    private val quality = Regex("""(?i)(?<![\p{L}\d])(4k|8k|uhd|fhd|hd|sd|blu-?ray|remux|webrip|web-?dl|hdr10\+?|hdr|dv|dolby|vision|audio|atmos|hevc|h\.?26[45]|x26[45]|\d{3,4}p|3d)(?![\p{L}\d])""")
 
     /** "MULTI", "(MULTI", "MULTI-LANG", "MULTI AUDIO", "MULTILANGUES". */
     private val multi = Regex("""(?i)(?<!\p{L})multi(?:[-\s]?(?:lang(?:ue)?s?|audio|sub))?(?!\p{L})""")
@@ -196,10 +214,32 @@ object GuavaVodFilter {
             .replace(Regex("""\s+"""), " ").trim { it in SEPARATORS }
         if (rest.isEmpty()) return Parsed(langs, if (hadQuality) "4k" else "general", "")
         val words = normalise(rest).replace(Regex("""(19|20)\d\d$"""), "")
-        val known = genres[words]
-            ?: genres.entries.filter { (w, _) -> w.length >= 4 && words.startsWith(w) }.maxByOrNull { it.key.length }?.value
+        val known = genreOf(words)
+            // "Fantastico/fantascienza", "Bud Spencer & Terence Hill": the first part the table knows.
+            ?: rest.split('/', '&', ',').asSequence().map { genreOf(normalise(it)) }.firstOrNull { it != null }
+            // Years: "2022", "Filmes 2025-2026" → Nouveautés; "1940-1980" → Classiques.
+            ?: yearsGenre(rest)
         return if (known != null) Parsed(langs, known, "")
         else Parsed(langs, "x:$words", rest.lowercase(Locale.FRENCH).replaceFirstChar { it.titlecase(Locale.FRENCH) })
+    }
+
+    private fun genreOf(words: String): String? {
+        if (words.isEmpty()) return null
+        genres[words]?.let { return it }
+        // "SOCCER BASKETBALL": a sport group of the provider, named after the sport that follows.
+        if (words.startsWith("soccer") && words.length > 6) genreOf(words.removePrefix("soccer"))?.let { return it }
+        if ("ajout" in words) return "new"
+        return genres.entries.filter { (w, _) -> w.length >= 4 && words.startsWith(w) }.maxByOrNull { it.key.length }?.value
+    }
+
+    private val yearRegex = Regex("""(?<!\d)(19|20)\d\d(?!\d)""")
+
+    private fun yearsGenre(text: String): String? {
+        val letters = text.replace(yearRegex, "").filter { it.isLetter() }
+        if (letters.isNotEmpty()) return null
+        val years = yearRegex.findAll(text).map { it.value.toInt() }.toList()
+        if (years.isEmpty()) return null
+        return if (years.max() >= java.time.Year.now().value - 4) "new" else "classics"
     }
 
     /** French first, then English, then by size. */
