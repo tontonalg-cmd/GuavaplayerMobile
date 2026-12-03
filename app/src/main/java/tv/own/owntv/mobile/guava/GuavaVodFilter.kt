@@ -24,7 +24,16 @@ object GuavaVodFilter {
 
     /** One provider category, read: its language code (null when it has none) and its genre ([genreLabel]: the
      *  provider's own words, only for a genre the table does not know). */
-    data class Parsed(val lang: String?, val genreKey: String, val genreLabel: String)
+    data class Parsed(val langs: Set<String>, val genreKey: String, val genreLabel: String) {
+        /** The first language, for display. */
+        val lang: String? get() = langs.firstOrNull { it != GuavaVodFilter.MULTI }
+
+        /** Whether this category shows with the ticked [ticked] languages (none ticked = all). */
+        fun matches(ticked: Set<String>): Boolean = ticked.isEmpty() || GuavaVodFilter.MULTI in langs || langs.any { it in ticked }
+    }
+
+    /** A category in several languages ("MULTI"): it goes with whatever language is ticked. */
+    const val MULTI = "MULTI"
 
     /** A language of the strip: its code and how many titles its categories hold. */
     data class LangOption(val code: String, val count: Int)
@@ -44,21 +53,21 @@ object GuavaVodFilter {
      */
     private val genres: Map<String, String> = buildMap {
         fun g(key: String, vararg words: String) { words.forEach { put(it, key) } }
-        g("kids", "enfants", "enfant", "kids", "kid", "children", "jeunesse", "junior", "dessinsanimes", "dessinanime", "cartoon", "cartoons")
-        g("animation", "animation", "animations", "anime", "animes", "manga")
-        g("action", "action")
+        g("kids", "kinder", "bambini", "infantil", "infantis", "ninos", "criancas", "barn", "kinderserien", "enfants", "enfant", "kids", "kid", "children", "jeunesse", "junior", "dessinsanimes", "dessinanime", "cartoon", "cartoons")
+        g("animation", "animacao", "animazione", "animacion", "zeichentrick", "animes", "animation", "animations", "anime", "animes", "manga")
+        g("action", "action", "acao", "azione", "accion")
         g("adventure", "aventure", "aventures", "adventure", "adventures")
-        g("comedy", "comedie", "comedies", "comedy", "humour", "humor")
-        g("drama", "drame", "drames", "drama", "dramas")
+        g("comedy", "komodie", "commedia", "comedia", "comedie", "comedies", "comedy", "humour", "humor")
+        g("drama", "dramma", "drame", "drames", "drama", "dramas")
         g("horror", "horreur", "horror", "epouvante", "epouvantehorreur")
         g("thriller", "thriller", "thrillers", "suspense")
         g("scifi", "sciencefiction", "scifi", "sf", "sciencefi")
         g("western", "western", "westerns")
-        g("documentary", "documentaire", "documentaires", "documentary", "documentaries", "docu", "docs")
+        g("documentary", "dokumentation", "dokumentarfilm", "doku", "documentario", "documental", "documentaire", "documentaires", "documentary", "documentaries", "docu", "docs")
         g("romance", "romance", "romantique", "romantic", "amour")
         g("fantasy", "fantastique", "fantasy")
         g("war", "guerre", "war")
-        g("crime", "policier", "policiers", "crime", "polar")
+        g("crime", "krimi", "policier", "policiers", "crime", "polar")
         g("music", "musique", "music", "musical", "concert", "concerts")
         g("sport", "sport", "sports")
         g("christmas", "noel", "christmas", "xmas")
@@ -70,6 +79,13 @@ object GuavaVodFilter {
         g("new", "dernierajout", "derniersajouts", "dernierajouts", "ajoutsrecents", "lastadded", "recentlyadded", "nouveautes", "nouveaute", "new", "newreleases", "latest", "recent", "recents")
         g("4k", "4k", "uhd", "4kuhd")
         g("netflix", "netflix")
+        g("hbo", "hbomax", "hbo", "max")
+        g("paramount", "paramount", "paramountplus", "paramountplusmtvstudios")
+        g("discovery", "discovery", "discoveryplus", "discoveryplusmena")
+        g("marvel", "marvel", "marvelstudios")
+        g("showtime", "showtime")
+        g("starwars", "starwars")
+        g("asia", "asia", "asie", "asian", "asiatique")
         g("disney", "disney", "disneyplus")
         g("prime", "prime", "primevideo", "amazon", "amazonprime")
         g("apple", "apple", "appletv", "appletvplus")
@@ -113,39 +129,77 @@ object GuavaVodFilter {
     /** Words that only say "this is a series / a film", dropped before reading the genre. */
     private val filler = Regex("""(?i)\b(s[ée]ries?|films?|movies?|vod|tv)\b""")
 
+    /** Decoration some providers put in names: superscripts, small capitals, modifier letters (« ⁴ᴷ ᴴᴰᴿ »). */
+    private val decoration = Regex("""[\u0250-\u02FF\u1D00-\u1DBF\u2070-\u209F\u00B2\u00B3\u00B9]+""")
+
+    /** Picture/sound quality words: not a genre. */
+    private val quality = Regex("""(?i)(?<![\p{L}\d])(4k|8k|uhd|fhd|hd|sd|hdr10\+?|hdr|dv|dolby|vision|audio|atmos|hevc|h\.?26[45]|x26[45]|\d{3,4}p|3d)(?![\p{L}\d])""")
+
+    /** "MULTI", "(MULTI", "MULTI-LANG", "MULTI AUDIO", "MULTILANGUES". */
+    private val multi = Regex("""(?i)(?<!\p{L})multi(?:[-\s]?(?:lang(?:ue)?s?|audio|sub))?(?!\p{L})""")
+
+    private const val SEPARATORS = " -|:[]()/.•·,+_"
+
+    /** A language token at [range] of [text] stands between separators (or the ends) on both sides. */
+    private fun standsAlone(text: String, range: IntRange): Boolean {
+        val before = text.substring(0, range.first).trimEnd(' ')
+        val after = text.substring(range.last + 1).trimStart(' ')
+        return (before.isEmpty() || before.last() in "-|:[(/,•·") && (after.isEmpty() || after.first() in "-|:])/,•·")
+    }
+
+    private fun codeOf(token: String): String? =
+        token.takeIf { it in knownLangs && it !in notLanguages }?.let { langAliases[it] ?: it }
+
     fun parse(categoryName: String): Parsed {
-        val name = categoryName.trim()
-        val m = prefix.find(name)
-        var code = m?.groupValues?.get(1)?.takeIf { it !in notLanguages }?.let { langAliases[it] ?: it }
-        var rest = if (code != null) m!!.groupValues[2] else name
-        if (code == null) {
-            // A country or language written out ("FRANCE ENFANTS").
-            val hit = word.findAll(name).firstOrNull { langWords.containsKey(normalise(it.value)) }
-            if (hit != null) {
-                code = langWords.getValue(normalise(hit.value))
-                rest = name.removeRange(hit.range)
+        val name = Normalizer.normalize(categoryName, Normalizer.Form.NFKC).replace(decoration, " ").trim()
+        val langs = linkedSetOf<String>()
+        var rest = name
+
+        // 1. A leading code ("FR - ENFANTS", "4K-FR - ACTION").
+        prefix.find(name)?.let { m ->
+            val code = m.groupValues[1].takeIf { it !in notLanguages }?.let { langAliases[it] ?: it }
+            if (code != null) { langs += code; rest = m.groupValues[2] }
+        }
+        // 2. Else a country or language written out ("FRANCE ENFANTS").
+        if (langs.isEmpty()) {
+            word.findAll(name).firstOrNull { langWords.containsKey(normalise(it.value)) }?.let { hit ->
+                langs += langWords.getValue(normalise(hit.value)); rest = name.removeRange(hit.range)
             }
         }
-        if (code == null) {
-            // No leading code: the first known code standing alone anywhere in the name.
-            val hit = token.findAll(name).firstOrNull { t ->
-                t.value in knownLangs &&
+        // 3. Else the first known code standing alone anywhere ("SÉRIES FR - NETFLIX").
+        if (langs.isEmpty()) {
+            token.findAll(name).firstOrNull { t ->
+                codeOf(t.value) != null &&
                     (t.range.first == 0 || !name[t.range.first - 1].isLetter()) &&
                     (t.range.last == name.lastIndex || !name[t.range.last + 1].isLetter())
-            }
-            if (hit != null) {
-                code = langAliases[hit.value] ?: hit.value
-                rest = name.removeRange(hit.range)
-            }
+            }?.let { hit -> langs += codeOf(hit.value)!!; rest = name.removeRange(hit.range) }
         }
-        rest = rest.replace(filler, " ").trim(' ', '-', '|', ':', '[', ']', '(', ')', '/', '.', '•', '·').trim()
-        // Nothing left once the language is gone ("FRANCE SÉRIES"): the language's general category.
-        if (rest.isEmpty()) return Parsed(code, "general", "")
+        // 4. More languages: codes leading what is left ("PT | BR HBO MAX"), or standing between
+        //    separators ("BE | FR", "FR/DE"); and MULTI.
+        while (true) {
+            rest = rest.trim { it in SEPARATORS }
+            val lead = token.find(rest)?.takeIf { it.range.first == 0 && (it.range.last == rest.lastIndex || !rest[it.range.last + 1].isLetter()) }
+            val code = lead?.let { codeOf(it.value) } ?: break
+            langs += code
+            rest = rest.removeRange(lead.range)
+        }
+        token.findAll(rest).filter { codeOf(it.value) != null && standsAlone(rest, it.range) }.toList().asReversed().forEach { t ->
+            langs += codeOf(t.value)!!; rest = rest.removeRange(t.range)
+        }
+        if (multi.containsMatchIn(rest)) { langs += MULTI; rest = rest.replace(multi, " ") }
+
+        // 5. What is left is the genre, without quality words, "séries / films" or a year.
+        val hadQuality = quality.containsMatchIn(rest)
+        rest = rest.replace(quality, " ").replace(filler, " ")
+            // A lone letter is what is left of a decorated word ("ᴠɪsɪᴏɴ" keeps its plain "s").
+            .replace(Regex("""(?<![\p{L}\d])\p{L}(?![\p{L}\d])"""), " ")
+            .replace(Regex("""\s+"""), " ").trim { it in SEPARATORS }
+        if (rest.isEmpty()) return Parsed(langs, if (hadQuality) "4k" else "general", "")
         val words = normalise(rest).replace(Regex("""(19|20)\d\d$"""), "")
         val known = genres[words]
-            ?: genres.entries.firstOrNull { (w, _) -> w.length >= 4 && words.startsWith(w) }?.value
-        return if (known != null) Parsed(code, known, "")
-        else Parsed(code, "x:$words", rest.lowercase(Locale.FRENCH).replaceFirstChar { it.titlecase(Locale.FRENCH) })
+            ?: genres.entries.filter { (w, _) -> w.length >= 4 && words.startsWith(w) }.maxByOrNull { it.key.length }?.value
+        return if (known != null) Parsed(langs, known, "")
+        else Parsed(langs, "x:$words", rest.lowercase(Locale.FRENCH).replaceFirstChar { it.titlecase(Locale.FRENCH) })
     }
 
     /** French first, then English, then by size. */
@@ -164,7 +218,7 @@ object GuavaVodFilter {
         if (langs.isEmpty() && genresOff.isEmpty()) return null
         return categories.filter { (_, name) ->
             val p = parse(name)
-            (langs.isEmpty() || p.lang in langs) && p.genreKey !in genresOff
+            p.matches(langs) && p.genreKey !in genresOff
         }.map { it.first }.toSet()
     }
 
@@ -179,9 +233,9 @@ object GuavaVodFilter {
         val acc = linkedMapOf<String, Acc>()
         categories.forEach { (id, name) ->
             val p = parse(name)
-            if (langs.isNotEmpty() && p.lang !in langs) return@forEach
+            if (!p.matches(langs)) return@forEach
             val a = acc.getOrPut(p.genreKey) { Acc(p.genreLabel) }
-            p.lang?.let(a.langs::add)
+            a.langs.addAll(p.langs)
             a.count += counts[id] ?: 0
         }
         return acc.map { (key, a) -> GenreOption(key, a.label, a.langs.toList(), a.count, key !in genresOff) }

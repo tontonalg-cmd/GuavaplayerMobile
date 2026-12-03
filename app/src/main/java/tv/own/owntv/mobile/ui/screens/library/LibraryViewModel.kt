@@ -232,7 +232,9 @@ class LibraryViewModel(
         val langOptions: StateFlow<List<tv.own.owntv.mobile.guava.GuavaVodFilter.LangOption>> = combine(categories, counts) { cats, n ->
             val byLang = linkedMapOf<String, Int>()
             cats.forEach { (id, name) ->
-                tv.own.owntv.mobile.guava.GuavaVodFilter.parse(name).lang?.let { byLang[it] = (byLang[it] ?: 0) + (n[id] ?: 0) }
+                tv.own.owntv.mobile.guava.GuavaVodFilter.parse(name).langs
+                    .filter { it != tv.own.owntv.mobile.guava.GuavaVodFilter.MULTI }
+                    .forEach { byLang[it] = (byLang[it] ?: 0) + (n[id] ?: 0) }
             }
             tv.own.owntv.mobile.guava.GuavaVodFilter.orderLangs(byLang.map { (k, v) -> tv.own.owntv.mobile.guava.GuavaVodFilter.LangOption(k, v) })
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())

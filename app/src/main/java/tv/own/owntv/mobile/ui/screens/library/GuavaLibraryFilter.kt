@@ -164,6 +164,13 @@ internal fun GuavaGenresSheet(
 @Composable
 private fun genreName(g: GuavaVodFilter.GenreOption): String = when (g.key) {
     "general" -> stringResource(R.string.guava_genre_general)
+    "hbo" -> stringResource(R.string.guava_genre_hbo)
+    "paramount" -> stringResource(R.string.guava_genre_paramount)
+    "discovery" -> stringResource(R.string.guava_genre_discovery)
+    "marvel" -> stringResource(R.string.guava_genre_marvel)
+    "showtime" -> stringResource(R.string.guava_genre_showtime)
+    "starwars" -> stringResource(R.string.guava_genre_starwars)
+    "asia" -> stringResource(R.string.guava_genre_asia)
     "reality" -> stringResource(R.string.guava_genre_reality)
     "kids" -> stringResource(R.string.guava_genre_kids)
     "animation" -> stringResource(R.string.guava_genre_animation)
