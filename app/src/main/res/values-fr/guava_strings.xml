@@ -83,4 +83,7 @@
     <string name="guava_genre_top">Top / IMDb</string>
     <string name="guava_genre_saga">Sagas et collections</string>
     <string name="guava_genre_ad">Audiodescription</string>
+    <!-- Cast chooser and ⋯ menu (mockup 18) -->
+    <string name="guava_open_elsewhere">Ouvrir dans un autre lecteur…</string>
+    <string name="content_play_external_short">Ouvrir dans un autre lecteur…</string>
 </resources>

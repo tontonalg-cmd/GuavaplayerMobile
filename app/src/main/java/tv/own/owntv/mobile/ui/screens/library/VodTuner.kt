@@ -502,6 +502,28 @@ class VodTuner(
     private suspend fun savedPositionMs(profileId: Long, mediaType: MediaType, itemId: Long): Long =
         withContext(Dispatchers.IO) { progressDao.get(profileId, mediaType, itemId)?.positionMs ?: 0L }
 
+    /**
+     * Guavaplayer (mockup 18): hand the film or episode on screen to another app, from where it had got
+     * to, and stop it here so the playlist is not streamed twice. Downloads and recordings stay put.
+     */
+    fun openPlayingElsewhere() {
+        val current = _playing.value ?: return
+        scope.launch {
+            saveProgress()
+            val handed = when (current.mediaType) {
+                MediaType.MOVIE -> withContext(Dispatchers.IO) { movieDao.getById(current.itemId) }
+                    ?.let { playExternal(it); true } ?: false
+                MediaType.EPISODE -> {
+                    val episode = withContext(Dispatchers.IO) { seriesDao.getEpisodeById(current.itemId) }
+                    val show = episode?.let { withContext(Dispatchers.IO) { seriesDao.getSeriesById(it.seriesId) } }
+                    if (episode != null && show != null) { playExternal(show, episode); true } else false
+                }
+                else -> false
+            }
+            if (handed) stop()
+        }
+    }
+
     /** Stop playing altogether — the mini player's close button, and nothing else. */
     fun stop() {
         scope.launch {

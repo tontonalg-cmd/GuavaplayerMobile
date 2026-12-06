@@ -52,6 +52,8 @@ fun CastRouteButton(light: Boolean, modifier: Modifier = Modifier) {
                 // Throws where Google Play services is missing, which is a phone that cannot cast at
                 // all: the button then simply never shows itself.
                 runCatching { CastButtonFactory.setUpMediaRouteButton(context.applicationContext, button) }
+                // Guavaplayer: the chooser also offers « Ouvrir dans un autre lecteur… » (mockup 18).
+                button.dialogFactory = tv.own.owntv.mobile.guava.GuavaCastDialogFactory()
             }
         },
     )
