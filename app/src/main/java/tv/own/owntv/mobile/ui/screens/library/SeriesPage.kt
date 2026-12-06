@@ -728,9 +728,9 @@ private fun EpisodeOptions(
                 vm.playExternal(episode) {}
             })
             // Guavaplayer (mockup 21): one line per Guavaplayer TV found on the same Wi-Fi.
-            guavaTvs.forEach { tv ->
-                add(SheetAction("send_tv_${tv.name}", if (guavaTvs.size == 1) stringResource(R.string.guava_tv_send) else stringResource(R.string.guava_tv_send_named, tv.name), MobileIcons.Tv, group = GROUP_WATCH) {
-                    tv.own.owntv.mobile.guava.GuavaTvLink.sendEpisode(tv, episode.id)
+            guavaTvs.forEach { guavaTv ->
+                add(SheetAction("send_tv_${guavaTv.name}", if (guavaTvs.size == 1) stringResource(R.string.guava_tv_send) else stringResource(R.string.guava_tv_send_named, guavaTv.name), MobileIcons.Tv, group = GROUP_WATCH) {
+                    tv.own.owntv.mobile.guava.GuavaTvLink.sendEpisode(guavaTv, episode.id)
                 })
             }
             add(

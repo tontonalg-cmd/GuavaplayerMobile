@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.koin.core.context.GlobalContext
+import tv.own.owntv.mobile.R
 import tv.own.owntv.core.database.dao.ChannelDao
 import tv.own.owntv.core.database.dao.MovieDao
 import tv.own.owntv.core.database.dao.ProgressDao
@@ -171,7 +172,7 @@ object GuavaTvLink {
         val episode = io { dao.getEpisodeById(episodeId) } ?: return
         val show = io { dao.getSeriesById(episode.seriesId) } ?: return
         val position = savedPosition(MediaType.EPISODE, episode.id)
-        val title = koin().get<Context>().getString(tv.own.owntv.mobile.R.string.guava_tv_episode_title, show.name, episode.seasonNumber, episode.episodeNumber)
+        val title = koin().get<Context>().getString(R.string.guava_tv_episode_title, show.name, episode.seasonNumber, episode.episodeNumber)
         val body = base("episode", show.sourceId, episode.remoteId, title, position)
             .put("seriesRemoteId", show.remoteId ?: "")
             .put("seriesName", show.name)

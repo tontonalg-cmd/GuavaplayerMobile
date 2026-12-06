@@ -151,14 +151,14 @@ fun VodMenu(
                     ),
                 )
                 // Guavaplayer (mockup 21): one line per Guavaplayer TV found on the same Wi-Fi.
-                guavaTvs.forEach { tv ->
+                guavaTvs.forEach { guavaTv ->
                     add(
                         SheetAction(
-                            key = "send_tv_${tv.name}",
-                            label = if (guavaTvs.size == 1) stringResource(R.string.guava_tv_send) else stringResource(R.string.guava_tv_send_named, tv.name),
+                            key = "send_tv_${guavaTv.name}",
+                            label = if (guavaTvs.size == 1) stringResource(R.string.guava_tv_send) else stringResource(R.string.guava_tv_send_named, guavaTv.name),
                             icon = MobileIcons.Tv,
                             group = GROUP_WATCH,
-                            onClick = { tv.own.owntv.mobile.guava.GuavaTvLink.sendMovie(tv, item.id) },
+                            onClick = { tv.own.owntv.mobile.guava.GuavaTvLink.sendMovie(guavaTv, item.id) },
                         ),
                     )
                 }
