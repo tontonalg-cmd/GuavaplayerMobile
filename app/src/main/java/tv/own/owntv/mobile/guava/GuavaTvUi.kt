@@ -34,10 +34,14 @@ private val OnCoral = Color(0xFF1A0E0B)
 private val TextMain = Color(0xFFF4F1EC)
 private val TextSoft = Color(0xFFC9D6CC)
 private val ButtonDim = Color(0xFF22302A)
+private val Busy = Color(0xFFFFB020)
+private val Free = Color(0xFF4CD07D)
 
 /** The phone's side after « Envoyer à Guavaplayer TV » (mockup 21): sending, on the TV, or why not. */
 @Composable
 fun GuavaTvStatusCard() {
+    val confirm by GuavaTvLink.confirm.collectAsStateWithLifecycle()
+    confirm?.let { ReplaceDialog(it) }
     val status by GuavaTvLink.status.collectAsStateWithLifecycle()
     val s = status ?: return
     Dialog(onDismissRequest = { if (s !is GuavaTvLink.Status.Sending) GuavaTvLink.dismiss() }) {
@@ -86,6 +90,33 @@ fun GuavaTvStatusCard() {
     }
 }
 
+/** « La TV regarde déjà … — Remplacer ? » (mockup 23). */
+@Composable
+private fun ReplaceDialog(c: GuavaTvLink.Confirm) {
+    Dialog(onDismissRequest = { GuavaTvLink.cancelReplace() }) {
+        Column(
+            Modifier.fillMaxWidth().background(CardBg, RoundedCornerShape(24.dp)).padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(stringResource(R.string.guava_tv_busy_label, c.tv.name), color = Busy, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Title(c.tvPlaying)
+            Body(stringResource(R.string.guava_tv_busy_question, c.title))
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                CardButton(stringResource(R.string.guava_tv_replace), Coral, OnCoral, Modifier.weight(1f)) { GuavaTvLink.confirmReplace() }
+                CardButton(stringResource(R.string.guava_tv_cancel), ButtonDim, TextMain, Modifier.weight(1f)) { GuavaTvLink.cancelReplace() }
+            }
+        }
+    }
+}
+
+/** « Libre » / « En lecture » under a TV's name (mockup 23), or null while the TV has not answered. */
+@Composable
+fun guavaTvState(target: GuavaTvLink.Tv): String? {
+    val playing by GuavaTvLink.playingOnTv.collectAsStateWithLifecycle()
+    val now = playing[target.name] ?: return null
+    return if (now.isBlank()) stringResource(R.string.guava_tv_state_free) else stringResource(R.string.guava_tv_state_busy)
+}
+
 @Composable
 private fun Label(text: String) =
     Text(text, color = Coral, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -124,11 +155,15 @@ private fun position(ms: Long): String {
 @Composable
 fun GuavaSendToTvButton(onSent: () -> Unit) {
     val tvs by GuavaTvLink.tvs.collectAsStateWithLifecycle()
+    val playing by GuavaTvLink.playingOnTv.collectAsStateWithLifecycle()
     if (tvs.isEmpty()) return
     var menu by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val send = { target: GuavaTvLink.Tv ->
+        GuavaTvLink.requestSend(target, GuavaTvLink.playingTitle().orEmpty()) { GuavaTvLink.sendPlaying(target, onSent) }
+    }
     Box {
         androidx.compose.material3.IconButton(onClick = {
-            if (tvs.size == 1) GuavaTvLink.sendPlaying(tvs.first(), onSent) else menu = true
+            if (tvs.size == 1) send(tvs.first()) else menu = true
         }) {
             androidx.compose.material3.Icon(
                 tv.own.owntv.mobile.ui.components.MobileIcons.Tv,
@@ -136,13 +171,29 @@ fun GuavaSendToTvButton(onSent: () -> Unit) {
                 tint = Coral,
             )
         }
+        // The voyant (mockup 23): green = the TV is free, orange = it is already playing something.
+        val states = tvs.mapNotNull { playing[it.name] }
+        if (states.isNotEmpty()) {
+            val anyFree = states.any { it.isBlank() }
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp).size(10.dp)
+                    .background(if (anyFree) Free else Busy, androidx.compose.foundation.shape.CircleShape),
+            )
+        }
         androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             tvs.forEach { target ->
                 androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(target.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    text = {
+                        Column {
+                            Text(target.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            guavaTvState(target)?.let { state ->
+                                Text(state, fontSize = 12.sp, color = if (playing[target.name].isNullOrBlank()) Free else Busy, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    },
                     onClick = {
                         menu = false
-                        GuavaTvLink.sendPlaying(target, onSent)
+                        send(target)
                     },
                 )
             }

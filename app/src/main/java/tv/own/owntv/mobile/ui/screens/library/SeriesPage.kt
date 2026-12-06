@@ -719,6 +719,7 @@ private fun EpisodeOptions(
     val download = downloadActionFor(downloadRows)
 
     val guavaTvs by tv.own.owntv.mobile.guava.GuavaTvLink.tvs.collectAsStateWithLifecycle()
+    val guavaTvPlaying by tv.own.owntv.mobile.guava.GuavaTvLink.playingOnTv.collectAsStateWithLifecycle()
     if (sheetOpen) {
         val actions = buildList {
             add(SheetAction("play_start", stringResource(R.string.content_play_from_start), MobileIcons.PlayOutline, group = GROUP_WATCH) {
@@ -729,8 +730,8 @@ private fun EpisodeOptions(
             })
             // Guavaplayer (mockup 21): one line per Guavaplayer TV found on the same Wi-Fi.
             guavaTvs.forEach { guavaTv ->
-                add(SheetAction("send_tv_${guavaTv.name}", if (guavaTvs.size == 1) stringResource(R.string.guava_tv_send) else stringResource(R.string.guava_tv_send_named, guavaTv.name), MobileIcons.Tv, group = GROUP_WATCH) {
-                    tv.own.owntv.mobile.guava.GuavaTvLink.sendEpisode(guavaTv, episode.id)
+                add(SheetAction("send_tv_${guavaTv.name}", if (guavaTvs.size == 1) stringResource(R.string.guava_tv_send) else stringResource(R.string.guava_tv_send_named, guavaTv.name), MobileIcons.Tv, group = GROUP_WATCH, value = guavaTvPlaying[guavaTv.name]?.let { now -> if (now.isBlank()) stringResource(R.string.guava_tv_state_free) else stringResource(R.string.guava_tv_state_busy) }) {
+                    tv.own.owntv.mobile.guava.GuavaTvLink.requestSend(guavaTv, episode.name) { tv.own.owntv.mobile.guava.GuavaTvLink.sendEpisode(guavaTv, episode.id) }
                 })
             }
             add(
