@@ -139,7 +139,8 @@ object GuavaTvLink {
     fun canSendPlaying(): Boolean = vod()?.playing?.value != null || live()?.channel?.value != null
 
     /** The film, episode or channel playing on the phone; the phone stops once the TV has it. */
-    fun sendPlaying(tv: Tv) {
+    fun sendPlaying(tv: Tv, onSent: () -> Unit = {}) {
+        afterSend = onSent
         scope.launch {
             val vod = vod()
             val playing = vod?.playing?.value
@@ -156,9 +157,9 @@ object GuavaTvLink {
         }
     }
 
-    fun sendMovie(tv: Tv, movieId: Long) { scope.launch { sendMovieNow(tv, movieId, stopPhone = false) } }
-    fun sendEpisode(tv: Tv, episodeId: Long) { scope.launch { sendEpisodeNow(tv, episodeId, stopPhone = false) } }
-    fun sendChannel(tv: Tv, channel: ChannelEntity) { scope.launch { sendChannelNow(tv, channel, stopPhone = false) } }
+    fun sendMovie(tv: Tv, movieId: Long) { afterSend = null; scope.launch { sendMovieNow(tv, movieId, stopPhone = false) } }
+    fun sendEpisode(tv: Tv, episodeId: Long) { afterSend = null; scope.launch { sendEpisodeNow(tv, episodeId, stopPhone = false) } }
+    fun sendChannel(tv: Tv, channel: ChannelEntity) { afterSend = null; scope.launch { sendChannelNow(tv, channel, stopPhone = false) } }
 
     private suspend fun sendMovieNow(tv: Tv, movieId: Long, stopPhone: Boolean) {
         val movie = io { koin().get<MovieDao>().getById(movieId) } ?: return
@@ -199,11 +200,16 @@ object GuavaTvLink {
             .put("positionMs", position)
     }
 
+    /** What to do on the phone once the TV has it — the player closes itself (mockup 22). */
+    private var afterSend: (() -> Unit)? = null
+
     private suspend fun send(tv: Tv, title: String, body: JSONObject, position: Long, resume: Resume, onPlaying: () -> Unit) {
         _status.value = Status.Sending(tv.name, title)
         val code = post(tv, "/guava/play", body)
+        val after = afterSend
+        afterSend = null
         _status.value = when (code) {
-            200 -> { onPlaying(); Status.Playing(tv.name, title, position, resume) }
+            200 -> { onPlaying(); runCatching { after?.invoke() }; Status.Playing(tv.name, title, position, resume) }
             403 -> Status.Failed(tv.name, title, Reason.REFUSED)
             404 -> Status.Failed(tv.name, title, Reason.NOT_FOUND)
             else -> Status.Failed(tv.name, title, Reason.UNREACHABLE)

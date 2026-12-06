@@ -14,6 +14,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -113,4 +114,38 @@ private fun position(ms: Long): String {
     val m = (total % 3600) / 60
     val sec = total % 60
     return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
+}
+
+/**
+ * The player's « Envoyer à la TV » button (mockup 22), just before the Cast button. Like Cast, it only
+ * shows when there is somewhere to send to: a Guavaplayer TV found on the Wi-Fi. One TV sends at once;
+ * several open a small menu to pick one.
+ */
+@Composable
+fun GuavaSendToTvButton(onSent: () -> Unit) {
+    val tvs by GuavaTvLink.tvs.collectAsStateWithLifecycle()
+    if (tvs.isEmpty()) return
+    var menu by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    Box {
+        androidx.compose.material3.IconButton(onClick = {
+            if (tvs.size == 1) GuavaTvLink.sendPlaying(tvs.first(), onSent) else menu = true
+        }) {
+            androidx.compose.material3.Icon(
+                tv.own.owntv.mobile.ui.components.MobileIcons.Tv,
+                contentDescription = stringResource(R.string.guava_tv_send),
+                tint = Coral,
+            )
+        }
+        androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            tvs.forEach { target ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(target.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    onClick = {
+                        menu = false
+                        GuavaTvLink.sendPlaying(target, onSent)
+                    },
+                )
+            }
+        }
+    }
 }
