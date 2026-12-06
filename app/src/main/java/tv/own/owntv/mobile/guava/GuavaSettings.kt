@@ -40,6 +40,25 @@ object GuavaSettings {
     }.distinctUntilChanged()
 
     private const val DEFAULTS_M1_KEY = "defaults_m1"
+    private const val DEFAULTS_M2_KEY = "defaults_m2"
+
+    /** Guavaplayer's own TMDB relay (a Cloudflare Worker holding the TMDB key); the path segment is its token. */
+    const val GUAVA_METADATA_SERVER = "https://guava-tmdb.tontonalg.workers.dev/HyssIdisfbAz6XAn"
+
+    /**
+     * Once per install: film and series details and the trending row come through Guavaplayer's own relay,
+     * since OwnTV's shared server does not answer forks. Only when no personal TMDB key and no server of
+     * one's own are set, so someone's own choice is kept.
+     */
+    suspend fun applyDefaultsM2Once(settings: tv.own.owntv.core.settings.SettingsRepository) {
+        val p = prefs ?: return
+        if (p.getBoolean(DEFAULTS_M2_KEY, false)) return
+        val cfg = settings.metadataConfig()
+        if (cfg.customServerUrl.isBlank() && cfg.tmdbApiKey.isBlank()) {
+            settings.setMetadataServerUrl(GUAVA_METADATA_SERVER)
+        }
+        p.edit().putBoolean(DEFAULTS_M2_KEY, true).apply()
+    }
 
     /** Guavaplayer's accent on the phone too: « Chair de goyave » (mockup 14 B). */
     const val ACCENT_HEX = "#FF7F6E"
@@ -49,6 +68,7 @@ object GuavaSettings {
      * « Chair de goyave » accent. Each is only set while it is still OwnTV's default, so a choice is kept.
      */
     suspend fun applyDefaultsOnce(settings: tv.own.owntv.core.settings.SettingsRepository) {
+        applyDefaultsM2Once(settings)
         val p = prefs ?: return
         if (p.getBoolean(DEFAULTS_M1_KEY, false)) return
         val fonts = settings.fontCustomization.first()
