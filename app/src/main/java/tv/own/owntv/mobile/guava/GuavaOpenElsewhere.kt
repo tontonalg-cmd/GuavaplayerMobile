@@ -79,18 +79,52 @@ class GuavaCastChooserFragment : MediaRouteChooserDialogFragment() {
     }
 
     private fun addOpenElsewhereRow(dialog: Dialog) {
-        if (!GuavaOpenElsewhere.canOpen()) return
         val ctx = dialog.context
+        val rows = mutableListOf<TextView>()
+        // « Envoyer à Guavaplayer TV » (mockup 21): one line per Guavaplayer TV found on the Wi-Fi.
+        if (GuavaTvLink.canSendPlaying()) {
+            val tvs = GuavaTvLink.tvs.value
+            tvs.forEach { tv ->
+                val title = if (tvs.size == 1) ctx.getString(R.string.guava_tv_send) else ctx.getString(R.string.guava_tv_send_named, tv.name)
+                rows += row(ctx, title, ctx.getString(R.string.guava_tv_send_sub, tv.name), R.drawable.guava_ic_tv) {
+                    GuavaTvLink.sendPlaying(tv)
+                }
+            }
+        }
+        if (GuavaOpenElsewhere.canOpen()) {
+            rows += row(ctx, ctx.getString(R.string.guava_open_elsewhere), null, R.drawable.guava_ic_open_in_new) {
+                GuavaOpenElsewhere.open()
+            }
+        }
+        if (rows.isEmpty()) return
+        val list = dialog.findViewById<ListView>(androidx.mediarouter.R.id.mr_chooser_list)
+        if (list != null) {
+            rows.forEach { list.addFooterView(it, null, false) }
+            return
+        }
+        // Another chooser layout (the dynamic one): put the lines at the bottom of the dialog instead.
+        val content = dialog.findViewById<ViewGroup>(android.R.id.content)?.getChildAt(0) as? LinearLayout ?: return
+        rows.forEach { content.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
+    }
+
+    private fun row(ctx: Context, title: String, sub: String?, icon: Int, onClick: () -> Unit): TextView {
         val dp = { v: Int -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), ctx.resources.displayMetrics).toInt() }
-        val row = TextView(ctx).apply {
-            text = ctx.getString(R.string.guava_open_elsewhere)
+        return TextView(ctx).apply {
+            text = if (sub == null) title else android.text.SpannableStringBuilder(title).apply {
+                append("\n")
+                val start = length
+                append(sub)
+                setSpan(android.text.style.RelativeSizeSpan(0.8f), start, length, 0)
+                setSpan(android.text.style.StyleSpan(Typeface.NORMAL), start, length, 0)
+                setSpan(android.text.style.ForegroundColorSpan(GUAVA_SUBTLE), start, length, 0)
+            }
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(GUAVA_CORAL_DARK)
             gravity = Gravity.CENTER_VERTICAL
             minHeight = dp(52)
             setPadding(dp(24), dp(6), dp(24), dp(6))
-            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.guava_ic_open_in_new, 0, 0, 0)
+            setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
             compoundDrawablePadding = dp(18)
             isClickable = true
             isFocusable = true
@@ -98,21 +132,15 @@ class GuavaCastChooserFragment : MediaRouteChooserDialogFragment() {
             if (ctx.theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)) setBackgroundResource(ripple.resourceId)
             setOnClickListener {
                 dismissAllowingStateLoss()
-                GuavaOpenElsewhere.open()
+                onClick()
             }
         }
-        val list = dialog.findViewById<ListView>(androidx.mediarouter.R.id.mr_chooser_list)
-        if (list != null) {
-            list.addFooterView(row, null, false)
-            return
-        }
-        // Another chooser layout (the dynamic one): put the line at the bottom of the dialog instead.
-        val content = dialog.findViewById<ViewGroup>(android.R.id.content)?.getChildAt(0) as? LinearLayout ?: return
-        content.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
     private companion object {
         /** A darker « Chair de goyave », readable on the chooser's light background as on a dark one. */
         const val GUAVA_CORAL_DARK = 0xFFD9584A.toInt()
+        /** The grey second line under « Envoyer à Guavaplayer TV ». */
+        const val GUAVA_SUBTLE = 0xFF8A7A76.toInt()
     }
 }

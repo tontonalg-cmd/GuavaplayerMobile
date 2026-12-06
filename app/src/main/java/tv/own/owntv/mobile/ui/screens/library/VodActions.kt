@@ -122,6 +122,7 @@ fun VodMenu(
     // "Download all episodes 12" — the episodes stored for the show; nothing for one never opened.
     val episodes by produceState(0, item.id) { if (!movie) value = vm.episodeCount(item.id) }
 
+    val guavaTvs by tv.own.owntv.mobile.guava.GuavaTvLink.tvs.collectAsStateWithLifecycle()
     if (sheetOpen) {
         val canMove = vm.contextKeyOf(selected) != null
         val trailer = tv.own.owntv.core.metadata.TrailerKeys.split(meta?.trailerKey).firstOrNull()
@@ -149,6 +150,18 @@ fun VodMenu(
                         onClick = { vm.playExternal(item.id) },
                     ),
                 )
+                // Guavaplayer (mockup 21): one line per Guavaplayer TV found on the same Wi-Fi.
+                guavaTvs.forEach { tv ->
+                    add(
+                        SheetAction(
+                            key = "send_tv_${tv.name}",
+                            label = if (guavaTvs.size == 1) stringResource(R.string.guava_tv_send) else stringResource(R.string.guava_tv_send_named, tv.name),
+                            icon = MobileIcons.Tv,
+                            group = GROUP_WATCH,
+                            onClick = { tv.own.owntv.mobile.guava.GuavaTvLink.sendMovie(tv, item.id) },
+                        ),
+                    )
+                }
             }
             add(
                 SheetAction(

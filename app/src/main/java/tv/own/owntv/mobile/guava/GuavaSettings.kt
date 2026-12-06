@@ -125,4 +125,14 @@ object GuavaSettings {
         p?.registerOnSharedPreferenceChangeListener(listener)
         awaitClose { p?.unregisterOnSharedPreferenceChangeListener(listener) }
     }
+
+    /** This phone's id towards Guavaplayer TV (mockup 21): random, made once, so the TV can remember it. */
+    fun phoneId(): String {
+        val p = prefs ?: return ""
+        p.getString(PHONE_ID_KEY, null)?.let { return it }
+        val id = java.util.UUID.randomUUID().toString()
+        p.edit().putString(PHONE_ID_KEY, id).apply()
+        return id
+    }
+    private const val PHONE_ID_KEY = "phone_id"
 }

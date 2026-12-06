@@ -1,0 +1,116 @@
+package tv.own.owntv.mobile.guava
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import tv.own.owntv.mobile.R
+
+private val CardBg = Color(0xFF121A17)
+private val Coral = Color(0xFFFF7F6E)
+private val OnCoral = Color(0xFF1A0E0B)
+private val TextMain = Color(0xFFF4F1EC)
+private val TextSoft = Color(0xFFC9D6CC)
+private val ButtonDim = Color(0xFF22302A)
+
+/** The phone's side after « Envoyer à Guavaplayer TV » (mockup 21): sending, on the TV, or why not. */
+@Composable
+fun GuavaTvStatusCard() {
+    val status by GuavaTvLink.status.collectAsStateWithLifecycle()
+    val s = status ?: return
+    Dialog(onDismissRequest = { if (s !is GuavaTvLink.Status.Sending) GuavaTvLink.dismiss() }) {
+        Column(
+            Modifier.fillMaxWidth().background(CardBg, RoundedCornerShape(24.dp)).padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            when (s) {
+                is GuavaTvLink.Status.Sending -> {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CircularProgressIndicator(Modifier.size(22.dp), color = Coral, strokeWidth = 3.dp)
+                        Label(stringResource(R.string.guava_tv_sending, s.tvName))
+                    }
+                    Title(s.title)
+                    Body(stringResource(R.string.guava_tv_sending_hint))
+                }
+                is GuavaTvLink.Status.Playing -> {
+                    Label(stringResource(R.string.guava_tv_playing))
+                    Title(s.title)
+                    Body(
+                        if (s.positionMs > 0) stringResource(R.string.guava_tv_playing_at, s.tvName, position(s.positionMs))
+                        else s.tvName,
+                    )
+                    Body(stringResource(R.string.guava_tv_playing_hint))
+                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CardButton(stringResource(R.string.guava_tv_take_back), Coral, OnCoral, Modifier.weight(1f)) { GuavaTvLink.takeBack() }
+                        CardButton(stringResource(R.string.guava_tv_ok), ButtonDim, TextMain, Modifier.weight(1f)) { GuavaTvLink.dismiss() }
+                    }
+                }
+                is GuavaTvLink.Status.Failed -> {
+                    Label(stringResource(R.string.guava_tv_failed))
+                    Title(s.title)
+                    Body(
+                        when (s.reason) {
+                            GuavaTvLink.Reason.UNREACHABLE -> stringResource(R.string.guava_tv_failed_unreachable, s.tvName)
+                            GuavaTvLink.Reason.REFUSED -> stringResource(R.string.guava_tv_failed_refused, s.tvName)
+                            GuavaTvLink.Reason.NOT_FOUND -> stringResource(R.string.guava_tv_failed_notfound, s.tvName)
+                        },
+                    )
+                    Row(Modifier.padding(top = 8.dp)) {
+                        CardButton(stringResource(R.string.guava_tv_ok), ButtonDim, TextMain, Modifier.weight(1f)) { GuavaTvLink.dismiss() }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Label(text: String) =
+    Text(text, color = Coral, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+
+@Composable
+private fun Title(text: String) =
+    Text(text, color = TextMain, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+
+@Composable
+private fun Body(text: String) =
+    Text(text, color = TextSoft, fontSize = 15.sp, lineHeight = 21.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+
+@Composable
+private fun CardButton(text: String, bg: Color, fg: Color, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.background(bg, RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(vertical = 13.dp, horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = fg, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+private fun position(ms: Long): String {
+    val total = ms / 1000
+    val h = total / 3600
+    val m = (total % 3600) / 60
+    val sec = total % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
+}

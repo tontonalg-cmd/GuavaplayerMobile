@@ -84,6 +84,7 @@ fun ChannelMenu(
     onDismiss: () -> Unit,
 ) {
     var sheetOpen by remember { mutableStateOf(true) }
+    val guavaTvs by tv.own.owntv.mobile.guava.GuavaTvLink.tvs.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<ChannelDialog?>(null) }
 
     LaunchedEffect(sheetOpen, dialog) { if (!sheetOpen && dialog == null) onDismiss() }
@@ -147,6 +148,12 @@ fun ChannelMenu(
                 )
             }
             add(SheetAction("play_external", stringResource(R.string.content_play_external_short), MobileIcons.OpenInNew, group = watch) { vm.playExternal(channel) })
+            // Guavaplayer (mockup 21): one line per Guavaplayer TV found on the same Wi-Fi.
+            guavaTvs.forEach { tv ->
+                add(SheetAction("send_tv_${tv.name}", if (guavaTvs.size == 1) stringResource(R.string.guava_tv_send) else stringResource(R.string.guava_tv_send_named, tv.name), MobileIcons.Tv, group = watch) {
+                    tv.own.owntv.mobile.guava.GuavaTvLink.sendChannel(tv, channel)
+                })
+            }
             add(
                 SheetAction(
                     key = "favourite",

@@ -89,4 +89,20 @@
     <!-- Cast chooser and ⋯ menu (mockup 18) -->
     <string name="guava_open_elsewhere">Open in another player…</string>
     <string name="content_play_external_short">Open in another player…</string>
+    <!-- Envoyer à Guavaplayer TV (mockup 21) -->
+    <string name="guava_tv_send">Send to Guavaplayer TV</string>
+    <string name="guava_tv_send_named">Send to %1$s</string>
+    <string name="guava_tv_send_sub">%1$s · same Wi-Fi</string>
+    <string name="guava_tv_sending">📺 SENDING TO %1$s…</string>
+    <string name="guava_tv_sending_hint">The first time, accept this phone on the TV.</string>
+    <string name="guava_tv_playing">📺 PLAYING ON THE TV</string>
+    <string name="guava_tv_playing_at">%1$s · resume at %2$s</string>
+    <string name="guava_tv_playing_hint">The phone has stopped so your subscription is not used twice.</string>
+    <string name="guava_tv_take_back">Resume here</string>
+    <string name="guava_tv_ok">OK</string>
+    <string name="guava_tv_failed">📺 NOT SENT</string>
+    <string name="guava_tv_failed_unreachable">%1$s does not answer. Open Guavaplayer on the TV and try again.</string>
+    <string name="guava_tv_failed_refused">%1$s refused this phone.</string>
+    <string name="guava_tv_failed_notfound">%1$s cannot find it in its list: check that it uses the same subscription.</string>
+    <string name="guava_tv_episode_title">%1$s · S%2$d E%3$d</string>
 </resources>

@@ -1,0 +1,270 @@
+package tv.own.owntv.mobile.guava
+
+import android.content.Context
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
+import android.os.Build
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URL
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import org.koin.core.context.GlobalContext
+import tv.own.owntv.core.database.dao.ChannelDao
+import tv.own.owntv.core.database.dao.MovieDao
+import tv.own.owntv.core.database.dao.ProgressDao
+import tv.own.owntv.core.database.dao.SeriesDao
+import tv.own.owntv.core.database.dao.SourceDao
+import tv.own.owntv.core.database.entity.ChannelEntity
+import tv.own.owntv.core.model.MediaType
+import tv.own.owntv.core.settings.SettingsRepository
+import tv.own.owntv.mobile.ui.screens.library.VodTuner
+import tv.own.owntv.mobile.ui.screens.live.LiveTuner
+
+/**
+ * Guavaplayer (mockup 21): « Envoyer à Guavaplayer TV ». While the app is on screen it looks for
+ * Guavaplayer TV on the same Wi-Fi (Android's network service discovery), and sends it what to play:
+ * the playlist's server and the provider's own id for the film, episode or channel, plus where it had
+ * got to. The TV plays it with its own subscription; the phone then stops, so the account is used once.
+ */
+object GuavaTvLink {
+    private const val SERVICE_TYPE = "_guavaplayer._tcp."
+    private const val NAME_PREFIX = "Guavaplayer · "
+
+    data class Tv(val name: String, val host: String, val port: Int)
+
+    /** What the phone shows after a send: in progress, done, or why not. */
+    sealed interface Status {
+        val tvName: String
+        val title: String
+        data class Sending(override val tvName: String, override val title: String) : Status
+        data class Playing(override val tvName: String, override val title: String, val positionMs: Long, val resume: Resume?) : Status
+        data class Failed(override val tvName: String, override val title: String, val reason: Reason) : Status
+    }
+    enum class Reason { UNREACHABLE, REFUSED, NOT_FOUND }
+
+    /** How to take the film back on the phone. */
+    sealed interface Resume {
+        data class Movie(val id: Long, val positionMs: Long) : Resume
+        data class Episode(val id: Long, val positionMs: Long) : Resume
+        data class Live(val channelId: Long) : Resume
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private val _tvs = MutableStateFlow<List<Tv>>(emptyList())
+    val tvs: StateFlow<List<Tv>> = _tvs.asStateFlow()
+
+    private val _status = MutableStateFlow<Status?>(null)
+    val status: StateFlow<Status?> = _status.asStateFlow()
+
+    fun dismiss() { _status.value = null }
+
+    // --- Finding the TV ---------------------------------------------------------------------------
+
+    private var nsd: NsdManager? = null
+    private var discovery: NsdManager.DiscoveryListener? = null
+    private val resolving = ArrayDeque<NsdServiceInfo>()
+    private var busy = false
+
+    fun startDiscovery(context: Context) {
+        if (discovery != null) return
+        val manager = context.applicationContext.getSystemService(Context.NSD_SERVICE) as? NsdManager ?: return
+        val listener = object : NsdManager.DiscoveryListener {
+            override fun onDiscoveryStarted(type: String) {}
+            override fun onDiscoveryStopped(type: String) {}
+            override fun onStartDiscoveryFailed(type: String, error: Int) { discovery = null }
+            override fun onStopDiscoveryFailed(type: String, error: Int) {}
+            override fun onServiceFound(info: NsdServiceInfo) { scope.launch { queueResolve(info) } }
+            override fun onServiceLost(info: NsdServiceInfo) {
+                scope.launch { _tvs.value = _tvs.value.filterNot { it.name == displayName(info.serviceName) } }
+            }
+        }
+        runCatching { manager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener) }.onSuccess {
+            nsd = manager
+            discovery = listener
+        }
+    }
+
+    fun stopDiscovery() {
+        runCatching { discovery?.let { nsd?.stopServiceDiscovery(it) } }
+        discovery = null
+        resolving.clear()
+        busy = false
+        _tvs.value = emptyList()
+    }
+
+    private fun displayName(serviceName: String) = serviceName.removePrefix(NAME_PREFIX).ifBlank { serviceName }
+
+    /** Android resolves one service at a time, so they wait their turn. */
+    private fun queueResolve(info: NsdServiceInfo) {
+        resolving.addLast(info)
+        if (!busy) resolveNext()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun resolveNext() {
+        val manager = nsd ?: return
+        val next = resolving.removeFirstOrNull() ?: run { busy = false; return }
+        busy = true
+        runCatching {
+            manager.resolveService(next, object : NsdManager.ResolveListener {
+                override fun onResolveFailed(info: NsdServiceInfo, error: Int) { scope.launch { resolveNext() } }
+                override fun onServiceResolved(info: NsdServiceInfo) {
+                    val host = info.host?.hostAddress
+                    scope.launch {
+                        if (host != null) {
+                            val tv = Tv(displayName(info.serviceName), host, info.port)
+                            _tvs.value = _tvs.value.filterNot { it.name == tv.name } + tv
+                        }
+                        resolveNext()
+                    }
+                }
+            })
+        }.onFailure { busy = false }
+    }
+
+    // --- Sending ----------------------------------------------------------------------------------
+
+    /** Whether something is playing on the phone that the TV could take. */
+    fun canSendPlaying(): Boolean = vod()?.playing?.value != null || live()?.channel?.value != null
+
+    /** The film, episode or channel playing on the phone; the phone stops once the TV has it. */
+    fun sendPlaying(tv: Tv) {
+        scope.launch {
+            val vod = vod()
+            val playing = vod?.playing?.value
+            if (playing != null) {
+                vod.saveProgress()
+                when (playing.mediaType) {
+                    MediaType.MOVIE -> sendMovieNow(tv, playing.itemId, stopPhone = true)
+                    MediaType.EPISODE -> sendEpisodeNow(tv, playing.itemId, stopPhone = true)
+                    else -> Unit
+                }
+                return@launch
+            }
+            live()?.channel?.value?.let { sendChannelNow(tv, it, stopPhone = true) }
+        }
+    }
+
+    fun sendMovie(tv: Tv, movieId: Long) { scope.launch { sendMovieNow(tv, movieId, stopPhone = false) } }
+    fun sendEpisode(tv: Tv, episodeId: Long) { scope.launch { sendEpisodeNow(tv, episodeId, stopPhone = false) } }
+    fun sendChannel(tv: Tv, channel: ChannelEntity) { scope.launch { sendChannelNow(tv, channel, stopPhone = false) } }
+
+    private suspend fun sendMovieNow(tv: Tv, movieId: Long, stopPhone: Boolean) {
+        val movie = io { koin().get<MovieDao>().getById(movieId) } ?: return
+        val position = savedPosition(MediaType.MOVIE, movie.id)
+        val body = base("movie", movie.sourceId, movie.remoteId, movie.name, position)
+        send(tv, movie.name, body, position, Resume.Movie(movie.id, position)) { if (stopPhone) vod()?.stop() }
+    }
+
+    private suspend fun sendEpisodeNow(tv: Tv, episodeId: Long, stopPhone: Boolean) {
+        val dao = koin().get<SeriesDao>()
+        val episode = io { dao.getEpisodeById(episodeId) } ?: return
+        val show = io { dao.getSeriesById(episode.seriesId) } ?: return
+        val position = savedPosition(MediaType.EPISODE, episode.id)
+        val title = koin().get<Context>().getString(tv.own.owntv.mobile.R.string.guava_tv_episode_title, show.name, episode.seasonNumber, episode.episodeNumber)
+        val body = base("episode", show.sourceId, episode.remoteId, title, position)
+            .put("seriesRemoteId", show.remoteId ?: "")
+            .put("seriesName", show.name)
+            .put("season", episode.seasonNumber)
+            .put("episode", episode.episodeNumber)
+        send(tv, title, body, position, Resume.Episode(episode.id, position)) { if (stopPhone) vod()?.stop() }
+    }
+
+    private suspend fun sendChannelNow(tv: Tv, channel: ChannelEntity, stopPhone: Boolean) {
+        val body = base("live", channel.sourceId, channel.remoteId, channel.name, 0)
+        send(tv, channel.name, body, 0, Resume.Live(channel.id)) { if (stopPhone) live()?.stop() }
+    }
+
+    private suspend fun base(kind: String, sourceId: Long, remoteId: String?, name: String, position: Long): JSONObject {
+        val source = io { koin().get<SourceDao>().getById(sourceId) }
+        return JSONObject()
+            .put("v", 1)
+            .put("deviceId", GuavaSettings.phoneId())
+            .put("device", phoneName())
+            .put("kind", kind)
+            .put("host", source?.url?.let(::hostOf) ?: "")
+            .put("remoteId", remoteId ?: "")
+            .put("name", name)
+            .put("positionMs", position)
+    }
+
+    private suspend fun send(tv: Tv, title: String, body: JSONObject, position: Long, resume: Resume, onPlaying: () -> Unit) {
+        _status.value = Status.Sending(tv.name, title)
+        val code = post(tv, "/guava/play", body)
+        _status.value = when (code) {
+            200 -> { onPlaying(); Status.Playing(tv.name, title, position, resume) }
+            403 -> Status.Failed(tv.name, title, Reason.REFUSED)
+            404 -> Status.Failed(tv.name, title, Reason.NOT_FOUND)
+            else -> Status.Failed(tv.name, title, Reason.UNREACHABLE)
+        }
+    }
+
+    /** « Reprendre ici » (mockup 21): the TV stops, the phone plays from where it had been sent. */
+    fun takeBack() {
+        val playing = _status.value as? Status.Playing ?: return
+        _status.value = null
+        scope.launch {
+            _tvs.value.firstOrNull { it.name == playing.tvName }?.let { tv ->
+                post(tv, "/guava/stop", JSONObject().put("deviceId", GuavaSettings.phoneId()).put("device", phoneName()))
+            }
+            when (val r = playing.resume) {
+                is Resume.Movie -> vod()?.playMovie(r.id, r.positionMs)
+                is Resume.Episode -> vod()?.playEpisode(r.id, r.positionMs)
+                is Resume.Live -> live()?.tune(r.channelId)
+                null -> Unit
+            }
+        }
+    }
+
+    /** The HTTP status the TV answered, or -1 when it could not be reached. Waits while the TV asks. */
+    private suspend fun post(tv: Tv, path: String, body: JSONObject): Int = withContext(Dispatchers.IO) {
+        runCatching {
+            val connection = URL("http", tv.host, tv.port, path).openConnection() as HttpURLConnection
+            try {
+                connection.requestMethod = "POST"
+                connection.connectTimeout = 5_000
+                connection.readTimeout = 75_000 // the TV may be asking « Accepter ce téléphone ? »
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                connection.responseCode
+            } finally {
+                connection.disconnect()
+            }
+        }.getOrDefault(-1)
+    }
+
+    private suspend fun savedPosition(type: MediaType, id: Long): Long {
+        val koin = koin()
+        val profile = koin.get<SettingsRepository>().activeProfileId.first()
+        if (profile < 0) return 0L
+        return io { koin.get<ProgressDao>().get(profile, type, id)?.positionMs } ?: 0L
+    }
+
+    private fun hostOf(url: String): String =
+        runCatching { URI(url.trim()).host }.getOrNull()?.lowercase()
+            ?: url.substringAfter("://").substringBefore('/').substringBefore(':').lowercase()
+
+    private fun phoneName(): String {
+        val context = runCatching { GlobalContext.get().get<Context>() }.getOrNull()
+        val named = context?.let {
+            runCatching { android.provider.Settings.Global.getString(it.contentResolver, "device_name") }.getOrNull()
+        }
+        return named?.takeIf { it.isNotBlank() } ?: Build.MODEL
+    }
+
+    private fun koin() = GlobalContext.get()
+    private fun vod(): VodTuner? = runCatching { koin().get<VodTuner>() }.getOrNull()
+    private fun live(): LiveTuner? = runCatching { koin().get<LiveTuner>() }.getOrNull()
+    private suspend fun <T> io(block: suspend () -> T): T = withContext(Dispatchers.IO) { block() }
+}

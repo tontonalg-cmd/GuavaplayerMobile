@@ -86,4 +86,20 @@
     <!-- Cast chooser and ⋯ menu (mockup 18) -->
     <string name="guava_open_elsewhere">Ouvrir dans un autre lecteur…</string>
     <string name="content_play_external_short">Ouvrir dans un autre lecteur…</string>
+    <!-- Envoyer à Guavaplayer TV (mockup 21) -->
+    <string name="guava_tv_send">Envoyer à Guavaplayer TV</string>
+    <string name="guava_tv_send_named">Envoyer à %1$s</string>
+    <string name="guava_tv_send_sub">%1$s · même Wi-Fi</string>
+    <string name="guava_tv_sending">📺 ENVOI À %1$s…</string>
+    <string name="guava_tv_sending_hint">La première fois, accepte ce téléphone sur la TV.</string>
+    <string name="guava_tv_playing">📺 EN LECTURE SUR LA TV</string>
+    <string name="guava_tv_playing_at">%1$s · reprise à %2$s</string>
+    <string name="guava_tv_playing_hint">Le téléphone s\'arrête pour ne pas utiliser ton abonnement deux fois.</string>
+    <string name="guava_tv_take_back">Reprendre ici</string>
+    <string name="guava_tv_ok">OK</string>
+    <string name="guava_tv_failed">📺 PAS ENVOYÉ</string>
+    <string name="guava_tv_failed_unreachable">%1$s ne répond pas. Ouvre Guavaplayer sur la TV et réessaie.</string>
+    <string name="guava_tv_failed_refused">%1$s a refusé ce téléphone.</string>
+    <string name="guava_tv_failed_notfound">%1$s ne le trouve pas dans sa liste : vérifie qu\'elle utilise le même abonnement.</string>
+    <string name="guava_tv_episode_title">%1$s · S%2$d É%3$d</string>
 </resources>

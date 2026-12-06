@@ -718,6 +718,7 @@ private fun EpisodeOptions(
     LaunchedEffect(episode.id) { hasSubtitles = vm.downloadedSubtitles(episode).isNotEmpty() }
     val download = downloadActionFor(downloadRows)
 
+    val guavaTvs by tv.own.owntv.mobile.guava.GuavaTvLink.tvs.collectAsStateWithLifecycle()
     if (sheetOpen) {
         val actions = buildList {
             add(SheetAction("play_start", stringResource(R.string.content_play_from_start), MobileIcons.PlayOutline, group = GROUP_WATCH) {
@@ -726,6 +727,12 @@ private fun EpisodeOptions(
             add(SheetAction("play_external", stringResource(R.string.content_play_external_short), MobileIcons.OpenInNew, group = GROUP_WATCH) {
                 vm.playExternal(episode) {}
             })
+            // Guavaplayer (mockup 21): one line per Guavaplayer TV found on the same Wi-Fi.
+            guavaTvs.forEach { tv ->
+                add(SheetAction("send_tv_${tv.name}", if (guavaTvs.size == 1) stringResource(R.string.guava_tv_send) else stringResource(R.string.guava_tv_send_named, tv.name), MobileIcons.Tv, group = GROUP_WATCH) {
+                    tv.own.owntv.mobile.guava.GuavaTvLink.sendEpisode(tv, episode.id)
+                })
+            }
             add(
                 SheetAction(
                     key = "download",

@@ -420,6 +420,8 @@ fun MobileShell(
             },
         )
     }
+    // Guavaplayer (mockup 21): sending to Guavaplayer TV, playing there, or why not.
+    tv.own.owntv.mobile.guava.GuavaTvStatusCard()
 
     // The header: the page names itself; a page pushed on top of another says where it came from
     // in the crumb, and that crumb is the way back. A tab, Home and More are places, not pages, so they

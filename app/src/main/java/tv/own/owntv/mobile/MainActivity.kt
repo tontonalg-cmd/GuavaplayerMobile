@@ -296,6 +296,8 @@ open class MainActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         if (isChangingConfigurations) return
+        // Guavaplayer (mockup 21): stop looking for Guavaplayer TV while the app is off screen.
+        tv.own.owntv.mobile.guava.GuavaTvLink.stopDiscovery()
         // The relock first: it reads what is playing before anything below pauses or drops it.
         relock.leftApp()
         // Stopped after the floating window was up, without ever resuming in between: the window was
@@ -347,6 +349,8 @@ open class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Guavaplayer (mockup 21): look for Guavaplayer TV on the same Wi-Fi while the app is on screen.
+        tv.own.owntv.mobile.guava.GuavaTvLink.startDiscovery(this)
         // Back in the foreground: interval refreshes only; core throttles a quick in-and-out.
         lifecycleScope.launch { autoRefresh.check(includeStartup = false) }
         // Not before the relock check is done: what it found sealed must not come back first.
