@@ -72,7 +72,7 @@ class GuavaCastDialogFactory : MediaRouteDialogFactory() {
 }
 
 class GuavaCastChooserFragment : MediaRouteChooserDialogFragment() {
-    override fun onCreateChooserDialog(context: Context, savedInstanceState: Bundle?): Dialog {
+    override fun onCreateChooserDialog(context: Context, savedInstanceState: Bundle?): androidx.mediarouter.app.MediaRouteChooserDialog {
         val dialog = super.onCreateChooserDialog(context, savedInstanceState)
         dialog.setOnShowListener { addOpenElsewhereRow(dialog) }
         return dialog
