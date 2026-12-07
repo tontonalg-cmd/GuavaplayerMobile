@@ -204,6 +204,8 @@ class SetupViewModel(
         val job = appScope.launch {
             attachToProfile()
             block()
+            // Guavaplayer: a playlist that went in no longer needs its form to come back filled.
+            if (importer.state.value is SourceImporter.ImportState.Success) tv.own.owntv.mobile.guava.GuavaSourceDraft.clear()
         }
         importJob = job
         job.invokeOnCompletion { if (importJob == job) importJob = null }

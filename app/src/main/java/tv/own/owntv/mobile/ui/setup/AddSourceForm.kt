@@ -158,7 +158,7 @@ fun AddSourceForm(
             // On an edit the password field starts empty and left empty keeps the stored one.
             server.isNotBlank() && username.isNotBlank() && (password.isNotBlank() || editing) && hasAnySection
         SourceKind.M3U -> m3uUrl.isNotBlank()
-        SourceKind.STALKER -> StalkerClient.isValidPortalUrl(portalUrl) && macValid && hasAnySection
+        SourceKind.STALKER -> StalkerClient.isValidPortalUrl(tv.own.owntv.mobile.guava.GuavaSourceDraft.withScheme(portalUrl)) && macValid && hasAnySection
     }
     fun values() = SourceFormValues(
         kind = kind,
@@ -343,15 +343,20 @@ fun AddSourceForm(
         item(key = "start") {
             StageButton(
                 onClick = {
-                    onSave?.let { save -> save(values()); return@StageButton }
+                    // Guavaplayer: "http://" added when the address has none.
+                    val withScheme = tv.own.owntv.mobile.guava.GuavaSourceDraft::withScheme
+                    val address = withScheme(values().urlOrServer)
+                    onSave?.let { save -> save(values().copy(urlOrServer = address)); return@StageButton }
+                    // Remembered so that Back after a failed import finds the form filled.
+                    tv.own.owntv.mobile.guava.GuavaSourceDraft.save(values().copy(urlOrServer = address))
                     when (kind) {
                         SourceKind.XTREAM -> onStartXtream(
-                            name, server, username, password, userAgent, httpReferer, autoRefresh,
+                            name, address, username, password, userAgent, httpReferer, autoRefresh,
                             syncLive, syncMovies, syncSeries, preferHls, catchupPreferHls,
                         )
-                        SourceKind.M3U -> onStartM3u(name, m3uUrl, userAgent, httpReferer, autoRefresh, catchupPreferHls)
+                        SourceKind.M3U -> onStartM3u(name, address, userAgent, httpReferer, autoRefresh, catchupPreferHls)
                         SourceKind.STALKER -> onStartStalker(
-                            name, portalUrl, mac, serialNumber, deviceId, deviceId2, signature,
+                            name, address, mac, serialNumber, deviceId, deviceId2, signature,
                             userAgent, httpReferer, autoRefresh, syncLive, syncMovies, syncSeries, username, password,
                         )
                     }

@@ -246,7 +246,7 @@ fun SetupFlow(
                 FormHeader(firstRun = firstRun, onBack = backFromForm)
                 AddSourceForm(
                     // Remote's submission fills the form; the user still presses Start import.
-                    initial = remoteInitial,
+                    initial = remoteInitial ?: tv.own.owntv.mobile.guava.GuavaSourceDraft.last,
                     onStartXtream = { name, server, user, pass, ua, referer, refresh, live, movies, series, hls, catchupHls ->
                         importName = name.ifBlank { defaultIptvName }
                         vm.startXtream(importName!!, server, user, pass, ua, referer, refresh, live, movies, series, hls, catchupHls)
