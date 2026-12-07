@@ -12,13 +12,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -74,86 +70,6 @@ object GuavaTvLink {
 
     fun dismiss() { _status.value = null }
 
-    // --- Voyant (mockup 23) -------------------------------------------------------------------------
-
-    /** What each TV said it is playing, by name: "" = free. A TV not in the map has not answered yet. */
-    private val _playing = MutableStateFlow<Map<String, String>>(emptyMap())
-    val playingOnTv: StateFlow<Map<String, String>> = _playing.asStateFlow()
-
-    /** A send waiting for « Remplacer » because the TV is already playing something. */
-    data class Confirm(val tv: Tv, val tvPlaying: String, val title: String, val send: () -> Unit)
-    private val _confirm = MutableStateFlow<Confirm?>(null)
-    val confirm: StateFlow<Confirm?> = _confirm.asStateFlow()
-    fun confirmReplace() { _confirm.value?.let { _confirm.value = null; it.send() } }
-    fun cancelReplace() { _confirm.value = null }
-
-    /** Sends at once to a free TV; asks first when it is already playing something else. */
-    fun requestSend(tv: Tv, title: String, send: () -> Unit) {
-        val busy = _playing.value[tv.name].orEmpty()
-        if (busy.isBlank()) send() else _confirm.value = Confirm(tv, busy, title, send)
-    }
-
-    /** What the phone itself is playing, for the TV's little orange line (option 4). */
-    fun playingTitle(): String? =
-        vod()?.playing?.value?.title ?: live()?.channel?.value?.name
-
-    private var pollJob: Job? = null
-    private var reportJob: Job? = null
-
-    /** Light: one tiny question per TV every 15 s, only while the app is on screen and a TV is found. */
-    private fun startPolling() {
-        if (pollJob != null) return
-        pollJob = scope.launch {
-            while (true) {
-                val found = _tvs.value
-                if (found.isNotEmpty()) {
-                    val answers = found.associate { it.name to hello(it) }
-                    _playing.value = answers.filterValues { it != null }.mapValues { it.value.orEmpty() }
-                    // Still watching: say it again, so the TV's orange line stays (it fades after ~100 s).
-                    playingTitle()?.let { report(it) }
-                }
-                delay(15_000)
-            }
-        }
-        // Tell the TVs what the phone is watching, as soon as it changes.
-        reportJob = scope.launch {
-            val vodFlow = vod()?.playing ?: flowOf(null)
-            val liveFlow = live()?.channel ?: flowOf(null)
-            combine(vodFlow, liveFlow) { v, c -> v?.title ?: c?.name }
-                .distinctUntilChanged()
-                .collect { title -> report(title) }
-        }
-    }
-
-    private fun stopPolling() {
-        pollJob?.cancel(); pollJob = null
-        reportJob?.cancel(); reportJob = null
-        _playing.value = emptyMap()
-    }
-
-    private fun report(title: String?) {
-        val found = _tvs.value
-        if (found.isEmpty()) return
-        val body = JSONObject().put("deviceId", GuavaSettings.phoneId()).put("device", phoneName()).put("playing", title.orEmpty())
-        scope.launch { found.forEach { post(it, "/guava/status", body, quick = true) } }
-    }
-
-    /** What the TV is playing ("" = nothing), or null when it does not answer. */
-    private suspend fun hello(tv: Tv): String? = withContext(Dispatchers.IO) {
-        runCatching {
-            val connection = URL("http", tv.host, tv.port, "/guava/hello").openConnection() as HttpURLConnection
-            try {
-                connection.connectTimeout = 3_000
-                connection.readTimeout = 3_000
-                if (connection.responseCode != 200) return@runCatching null
-                val text = connection.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
-                JSONObject(text).optString("playing")
-            } finally {
-                connection.disconnect()
-            }
-        }.getOrNull()
-    }
-
     // --- Finding the TV ---------------------------------------------------------------------------
 
     private var nsd: NsdManager? = null
@@ -178,12 +94,9 @@ object GuavaTvLink {
             nsd = manager
             discovery = listener
         }
-        startPolling()
     }
 
     fun stopDiscovery() {
-        // The app leaves the screen: the TVs stop showing the phone after a short while on their own.
-        stopPolling()
         runCatching { discovery?.let { nsd?.stopServiceDiscovery(it) } }
         discovery = null
         resolving.clear()
@@ -301,38 +214,26 @@ object GuavaTvLink {
             runCatching { vod()?.saveProgress() }
             vod()?.stop()
             live()?.stop()
-            report(null)
             delay(HAND_OVER_MS)
         }
         val code = post(tv, "/guava/play", body)
         val after = afterSend
         afterSend = null
+        val back = resume.takeIf { phonePlaying }
         _status.value = when (code) {
             200 -> {
                 onPlaying()
                 runCatching { after?.invoke() }
-                _playing.value = _playing.value + (tv.name to title)
                 Status.Playing(tv.name, title, position, resume)
             }
-            403 -> Status.Failed(tv.name, title, Reason.REFUSED, resume.takeIf { phonePlaying })
-            404 -> Status.Failed(tv.name, title, Reason.NOT_FOUND, resume.takeIf { phonePlaying })
-            else -> Status.Failed(tv.name, title, Reason.UNREACHABLE, resume.takeIf { phonePlaying })
+            403 -> Status.Failed(tv.name, title, Reason.REFUSED, back)
+            404 -> Status.Failed(tv.name, title, Reason.NOT_FOUND, back)
+            else -> Status.Failed(tv.name, title, Reason.UNREACHABLE, back)
         }
     }
 
-    /** How long the provider is given to free the phone's connection before the TV asks for one. */
+    /** How long the provider is given to free one device's connection before the other asks for one. */
     private const val HAND_OVER_MS = 3_000L
-
-    /** « Arrêter sur la TV » (mockup 24): the TV closes its player; then [after], once it has let go. */
-    fun stopTv(tv: Tv, after: () -> Unit = {}) {
-        scope.launch {
-            post(tv, "/guava/stop", JSONObject().put("deviceId", GuavaSettings.phoneId()).put("device", phoneName()), quick = true)
-            // The provider takes a moment to free the connection.
-            delay(2_000)
-            hello(tv)?.let { now -> _playing.value = _playing.value + (tv.name to now) }
-            after()
-        }
-    }
 
     /** « Reprendre ici » (mockup 21): the TV stops, the phone plays from where it had been sent. */
     fun takeBack() {
@@ -365,13 +266,13 @@ object GuavaTvLink {
     }
 
     /** The HTTP status the TV answered, or -1 when it could not be reached. Waits while the TV asks. */
-    private suspend fun post(tv: Tv, path: String, body: JSONObject, quick: Boolean = false): Int = withContext(Dispatchers.IO) {
+    private suspend fun post(tv: Tv, path: String, body: JSONObject): Int = withContext(Dispatchers.IO) {
         runCatching {
             val connection = URL("http", tv.host, tv.port, path).openConnection() as HttpURLConnection
             try {
                 connection.requestMethod = "POST"
                 connection.connectTimeout = 5_000
-                connection.readTimeout = if (quick) 3_000 else 75_000 // the TV may be asking « Accepter ce téléphone ? »
+                connection.readTimeout = 75_000 // the TV may be asking « Accepter ce téléphone ? »
                 connection.doOutput = true
                 connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }

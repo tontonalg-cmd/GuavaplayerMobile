@@ -123,7 +123,6 @@ fun VodMenu(
     val episodes by produceState(0, item.id) { if (!movie) value = vm.episodeCount(item.id) }
 
     val guavaTvs by tv.own.owntv.mobile.guava.GuavaTvLink.tvs.collectAsStateWithLifecycle()
-    val guavaTvPlaying by tv.own.owntv.mobile.guava.GuavaTvLink.playingOnTv.collectAsStateWithLifecycle()
     if (sheetOpen) {
         val canMove = vm.contextKeyOf(selected) != null
         val trailer = tv.own.owntv.core.metadata.TrailerKeys.split(meta?.trailerKey).firstOrNull()
@@ -159,8 +158,7 @@ fun VodMenu(
                             label = if (guavaTvs.size == 1) stringResource(R.string.guava_tv_send) else stringResource(R.string.guava_tv_send_named, guavaTv.name),
                             icon = MobileIcons.Tv,
                             group = GROUP_WATCH,
-                            value = guavaTvPlaying[guavaTv.name]?.let { now -> if (now.isBlank()) stringResource(R.string.guava_tv_state_free) else stringResource(R.string.guava_tv_state_busy) },
-                            onClick = { tv.own.owntv.mobile.guava.GuavaTvLink.requestSend(guavaTv, item.name) { tv.own.owntv.mobile.guava.GuavaTvLink.sendMovie(guavaTv, item.id) } },
+                            onClick = { tv.own.owntv.mobile.guava.GuavaTvLink.sendMovie(guavaTv, item.id) },
                         ),
                     )
                 }

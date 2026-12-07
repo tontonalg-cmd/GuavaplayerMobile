@@ -86,14 +86,8 @@ class GuavaCastChooserFragment : MediaRouteChooserDialogFragment() {
             val tvs = GuavaTvLink.tvs.value
             tvs.forEach { tv ->
                 val title = if (tvs.size == 1) ctx.getString(R.string.guava_tv_send) else ctx.getString(R.string.guava_tv_send_named, tv.name)
-                val now = GuavaTvLink.playingOnTv.value[tv.name]
-                val sub = when {
-                    now == null -> ctx.getString(R.string.guava_tv_send_sub, tv.name)
-                    now.isBlank() -> ctx.getString(R.string.guava_tv_send_sub_free, tv.name)
-                    else -> ctx.getString(R.string.guava_tv_send_sub_busy, tv.name, now)
-                }
-                rows += row(ctx, title, sub, R.drawable.guava_ic_tv) {
-                    GuavaTvLink.requestSend(tv, GuavaTvLink.playingTitle().orEmpty()) { GuavaTvLink.sendPlaying(tv) }
+                rows += row(ctx, title, ctx.getString(R.string.guava_tv_send_sub, tv.name), R.drawable.guava_ic_tv) {
+                    GuavaTvLink.sendPlaying(tv)
                 }
             }
         }

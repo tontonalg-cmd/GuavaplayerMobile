@@ -563,8 +563,6 @@ fun MobileShell(
                             }
                             // It appears only when there is a receiver to send to; which way round it is
                             // drawn follows the app's own theme, not the phone's night mode.
-                            // Guavaplayer (mockup 24): is the TV free or already playing?
-                            tv.own.owntv.mobile.guava.GuavaTvPill(Modifier.weight(1f, fill = false).widthIn(max = 160.dp))
                             CastRouteButton(light = onSurfaceLight)
                         },
                     )

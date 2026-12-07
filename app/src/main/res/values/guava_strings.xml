@@ -105,22 +105,5 @@
     <string name="guava_tv_failed_refused">%1$s refused this phone.</string>
     <string name="guava_tv_failed_notfound">%1$s cannot find it in its list: check that it uses the same subscription.</string>
     <string name="guava_tv_episode_title">%1$s · S%2$d E%3$d</string>
-    <!-- Voyant (mockup 23) -->
-    <string name="guava_tv_state_free">● Free</string>
-    <string name="guava_tv_state_busy">● Playing</string>
-    <string name="guava_tv_send_sub_free">%1$s · ● free</string>
-    <string name="guava_tv_send_sub_busy">%1$s · ● playing: %2$s</string>
-    <string name="guava_tv_busy_label">📺 %1$s IS ALREADY PLAYING</string>
-    <string name="guava_tv_busy_question">Replace it with « %1$s »?</string>
-    <string name="guava_tv_replace">Replace</string>
-    <string name="guava_tv_cancel">Cancel</string>
-    <!-- Voyant visible (mockup 24) -->
-    <string name="guava_tv_pill_busy">📺 TV: %1$s</string>
-    <string name="guava_tv_pill_free">📺 TV free</string>
-    <string name="guava_tv_free_label">📺 %1$s IS FREE</string>
-    <string name="guava_tv_one_connection">Your subscription has one connection: a video started here may not play.</string>
-    <string name="guava_tv_stop_on_tv">Stop on the TV</string>
-    <string name="guava_tv_busy_hint">📺 The TV is already watching « %1$s »: your subscription is probably in use.</string>
-    <string name="guava_tv_stop_and_play_here">Stop the TV and play here</string>
     <string name="guava_account_in_use_hint">Your provider says the subscription is already in use. Close Guavaplayer on your other devices (TV, PC emulator…), wait about 30 seconds, then tap Retry.</string>
 </resources>
