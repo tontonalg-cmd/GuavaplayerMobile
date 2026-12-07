@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -237,7 +238,7 @@ class LibraryViewModel(
                     .forEach { byLang[it] = (byLang[it] ?: 0) + (n[id] ?: 0) }
             }
             tv.own.owntv.mobile.guava.GuavaVodFilter.orderLangs(byLang.map { (k, v) -> tv.own.owntv.mobile.guava.GuavaVodFilter.LangOption(k, v) })
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        }.flowOn(kotlinx.coroutines.Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
         /** Ticked languages; empty = all. Never chosen: French when the playlist has it. */
         val langs: StateFlow<Set<String>> = combine(pid, tick, langOptions) { p, _, options ->
@@ -253,12 +254,12 @@ class LibraryViewModel(
         /** The categories "All" keeps, or null when the filter keeps everything. */
         val allowed: StateFlow<Set<Long>?> = combine(categories, langs, genresOff) { cats, l, off ->
             if (cats.isEmpty()) null else tv.own.owntv.mobile.guava.GuavaVodFilter.allowedCategories(cats, l, off)
-        }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, null)
+        }.flowOn(kotlinx.coroutines.Dispatchers.Default).distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
         val genreOptions: StateFlow<List<tv.own.owntv.mobile.guava.GuavaVodFilter.GenreOption>> =
             combine(categories, counts, langs, genresOff) { cats, n, l, off ->
                 tv.own.owntv.mobile.guava.GuavaVodFilter.genreOptions(cats, n, l, off)
-            }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+            }.flowOn(kotlinx.coroutines.Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
         fun toggleLang(code: String?) {
             val p = pid.value

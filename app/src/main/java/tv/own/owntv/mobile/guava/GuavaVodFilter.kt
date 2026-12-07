@@ -110,9 +110,16 @@ object GuavaVodFilter {
         g("standup", "spectacle", "spectacles", "standup", "humoristes")
     }
 
+    // Compiled once: building a Regex is slow on a Fire Stick, and parse runs over thousands of names.
+    private val marks = Regex("\\p{M}+")
+    private val notAlnum = Regex("[^a-z0-9]")
+    private val loneLetter = Regex("""(?<![\p{L}\d])\p{L}(?![\p{L}\d])""")
+    private val spaces = Regex("""\s+""")
+    private val trailingYear = Regex("""(19|20)\d\d$""")
+
     private fun normalise(text: String): String =
-        Normalizer.normalize(text, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
-            .lowercase(Locale.ROOT).replace("&", "").replace("+", "plus").replace(Regex("[^a-z0-9]"), "")
+        Normalizer.normalize(text, Normalizer.Form.NFD).replace(marks, "")
+            .lowercase(Locale.ROOT).replace("&", "").replace("+", "plus").replace(notAlnum, "")
 
     /**
      * Language codes recognised anywhere in a name ("SÉRIES FR - NETFLIX", "NETFLIX [EN]", "|DE| KRIMI"),
@@ -168,7 +175,12 @@ object GuavaVodFilter {
     private fun codeOf(token: String): String? =
         token.takeIf { it in knownLangs && it !in notLanguages }?.let { langAliases[it] ?: it }
 
-    fun parse(categoryName: String): Parsed {
+    /** Each category name is read once: the lists ask again on every change of language or genre. */
+    private val parsed = java.util.concurrent.ConcurrentHashMap<String, Parsed>()
+
+    fun parse(categoryName: String): Parsed = parsed.getOrPut(categoryName) { parseNow(categoryName) }
+
+    private fun parseNow(categoryName: String): Parsed {
         val name = Normalizer.normalize(categoryName, Normalizer.Form.NFKC).replace(decoration, " ").trim()
         val langs = linkedSetOf<String>()
         var rest = name
@@ -210,10 +222,10 @@ object GuavaVodFilter {
         val hadQuality = quality.containsMatchIn(rest)
         rest = rest.replace(quality, " ").replace(filler, " ")
             // A lone letter is what is left of a decorated word ("ᴠɪsɪᴏɴ" keeps its plain "s").
-            .replace(Regex("""(?<![\p{L}\d])\p{L}(?![\p{L}\d])"""), " ")
-            .replace(Regex("""\s+"""), " ").trim { it in SEPARATORS }
+            .replace(loneLetter, " ")
+            .replace(spaces, " ").trim { it in SEPARATORS }
         if (rest.isEmpty()) return Parsed(langs, if (hadQuality) "4k" else "general", "")
-        val words = normalise(rest).replace(Regex("""(19|20)\d\d$"""), "")
+        val words = normalise(rest).replace(trailingYear, "")
         val known = genreOf(words)
             // "Fantastico/fantascienza", "Bud Spencer & Terence Hill": the first part the table knows.
             ?: rest.split('/', '&', ',').asSequence().map { genreOf(normalise(it)) }.firstOrNull { it != null }
