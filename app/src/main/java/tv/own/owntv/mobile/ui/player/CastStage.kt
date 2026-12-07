@@ -156,6 +156,8 @@ fun CastStage(
                         textAlign = TextAlign.Center,
                     )
                     TextButton(onClick = engine::retry) { Text(stringResource(R.string.common_retry)) }
+                    // Guavaplayer: the other ways to the big screen when the Chromecast says no.
+                    tv.own.owntv.mobile.guava.GuavaCastFallbackButtons()
                 }
                 return@Column
             }

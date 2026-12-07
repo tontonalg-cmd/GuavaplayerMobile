@@ -57,3 +57,29 @@ internal fun CastRequest.contentType(): String {
         else -> "video/mp4"
     }
 }
+
+/**
+ * Guavaplayer: the form of this stream a receiver has a chance with (task 0 of the memo).
+ *
+ * Xtream panels serve every live channel twice — `…/live/u/p/123.ts` (raw MPEG-TS, which no Chromecast
+ * decodes) and `…/live/u/p/123.m3u8` (HLS, which it does). The phone keeps playing the `.ts` it prefers
+ * (faster zapping, closer to live); only what is handed to the receiver is swapped. Catch-up
+ * (`/timeshift/`) has the same two forms. An extension-less Xtream live path gets `.m3u8` added.
+ * Anything else — M3U links, films, series — is sent exactly as it was.
+ */
+internal fun CastRequest.forReceiver(): CastRequest {
+    val cut = url.indexOfFirst { it == '?' || it == '#' }.takeIf { it >= 0 } ?: url.length
+    val path = url.substring(0, cut)
+    val suffix = url.substring(cut)
+    val xtreamLive = isLive || path.contains("/timeshift/", ignoreCase = true)
+    if (!xtreamLive) return this
+    val hlsPath = when {
+        path.endsWith(".ts", ignoreCase = true) -> path.dropLast(3) + ".m3u8"
+        XTREAM_LIVE_NO_EXT.containsMatchIn(path) -> "$path.m3u8"
+        else -> return this
+    }
+    return copy(url = hlsPath + suffix)
+}
+
+/** `…/live/<user>/<password>/<number>` with nothing after the number. */
+private val XTREAM_LIVE_NO_EXT = Regex("/live/[^/]+/[^/]+/\\d+$", RegexOption.IGNORE_CASE)

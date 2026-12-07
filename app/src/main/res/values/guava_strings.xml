@@ -90,6 +90,7 @@
     <string name="guava_open_elsewhere">Open in another player…</string>
     <string name="content_play_external_short">Open in another player…</string>
     <!-- Envoyer à Guavaplayer TV (mockup 21) -->
+    <string name="guava_cast_fallback_hint">You can also try:</string>
     <string name="guava_tv_send">Send to Guavaplayer TV</string>
     <string name="guava_tv_send_named">Send to %1$s</string>
     <string name="guava_tv_send_sub">%1$s · same Wi-Fi</string>

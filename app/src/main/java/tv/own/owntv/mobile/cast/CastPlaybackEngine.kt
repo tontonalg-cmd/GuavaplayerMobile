@@ -74,7 +74,9 @@ class CastPlaybackEngine(private val session: CastSession) : PlaybackEngine {
     }
 
     /** Send [request] to the receiver, or refuse it outright when nothing could ever play it. */
-    fun load(request: CastRequest) {
+    fun load(original: CastRequest) {
+        // Guavaplayer: a live Xtream channel goes to the receiver as .m3u8 rather than .ts.
+        val request = original.forReceiver()
         this.request = request
         live = request.isLive
         _meta.value = MediaMeta(

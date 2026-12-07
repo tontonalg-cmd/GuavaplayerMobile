@@ -172,3 +172,55 @@ fun GuavaAccountInUseHint(raw: String?) {
         modifier = Modifier.padding(top = 10.dp),
     )
 }
+
+/**
+ * Under the cast error (« L'appareil … ne peut pas lire ce flux »): the two other ways to get the
+ * picture on the big screen — a Guavaplayer TV on the Wi-Fi, or another app (Google Photos, VLC…),
+ * many of which cast streams the default receiver refuses. Each only shows when it can do something.
+ */
+@Composable
+fun GuavaCastFallbackButtons() {
+    val tvs by GuavaTvLink.tvs.collectAsStateWithLifecycle()
+    val canOpen = GuavaOpenElsewhere.canOpen()
+    if (tvs.isEmpty() && !canOpen) return
+    var menu by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 6.dp)) {
+        Text(
+            stringResource(R.string.guava_cast_fallback_hint),
+            color = TextSoft,
+            fontSize = 13.sp,
+            textAlign = TextAlign.Center,
+        )
+        if (tvs.isNotEmpty()) {
+            Box {
+                androidx.compose.material3.TextButton(onClick = {
+                    if (tvs.size == 1) GuavaTvLink.sendPlaying(tvs.first()) else menu = true
+                }) {
+                    Text(
+                        if (tvs.size == 1) stringResource(R.string.guava_tv_send_named, tvs.first().name)
+                        else stringResource(R.string.guava_tv_send),
+                        color = Coral,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    tvs.forEach { target ->
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(target.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            onClick = {
+                                menu = false
+                                GuavaTvLink.sendPlaying(target)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        if (canOpen) {
+            androidx.compose.material3.TextButton(onClick = { GuavaOpenElsewhere.open() }) {
+                Text(stringResource(R.string.guava_open_elsewhere), color = Coral)
+            }
+        }
+    }
+}
