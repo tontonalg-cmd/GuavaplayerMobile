@@ -119,4 +119,5 @@
     <string name="guava_tv_stop_on_tv">Arrêter sur la TV</string>
     <string name="guava_tv_busy_hint">📺 La TV regarde déjà « %1$s » : ton abonnement est sûrement occupé.</string>
     <string name="guava_tv_stop_and_play_here">Arrêter la TV et lire ici</string>
+    <string name="guava_account_in_use_hint">Ton fournisseur indique que l\'abonnement est déjà utilisé. Ferme Guavaplayer sur tes autres appareils (TV, émulateur du PC…), attends une trentaine de secondes, puis appuie sur Réessayer.</string>
 </resources>

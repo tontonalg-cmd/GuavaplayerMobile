@@ -122,4 +122,5 @@
     <string name="guava_tv_stop_on_tv">Stop on the TV</string>
     <string name="guava_tv_busy_hint">📺 The TV is already watching « %1$s »: your subscription is probably in use.</string>
     <string name="guava_tv_stop_and_play_here">Stop the TV and play here</string>
+    <string name="guava_account_in_use_hint">Your provider says the subscription is already in use. Close Guavaplayer on your other devices (TV, PC emulator…), wait about 30 seconds, then tap Retry.</string>
 </resources>

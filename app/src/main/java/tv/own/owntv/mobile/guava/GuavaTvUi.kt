@@ -274,10 +274,27 @@ private fun TvSheet(tvs: List<GuavaTvLink.Tv>, playing: Map<String, String>, onC
  * stream would not start — a one-connection subscription — and a way to free it and try again here.
  */
 @Composable
-fun GuavaTvBusyHint(onRetry: () -> Unit) {
+fun GuavaTvBusyHint(raw: String?, onRetry: () -> Unit) {
     val tvs by GuavaTvLink.tvs.collectAsStateWithLifecycle()
     val playing by GuavaTvLink.playingOnTv.collectAsStateWithLifecycle()
-    val busy = tvs.firstOrNull { !playing[it.name].isNullOrBlank() } ?: return
+    val busy = tvs.firstOrNull { !playing[it.name].isNullOrBlank() }
+    if (busy == null) {
+        // The provider's « account in use » answers (458/460) with no TV of ours playing: another
+        // device, or the connection a stream just closed that the provider has not freed yet.
+        if (raw != null && Regex("\\b(458|460)\\b").containsMatchIn(raw)) {
+            Text(
+                stringResource(R.string.guava_account_in_use_hint),
+                color = Color(0xFFFFD38A),
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+        }
+        return
+    }
     Text(
         stringResource(R.string.guava_tv_busy_hint, playing[busy.name].orEmpty()),
         color = Color(0xFFFFD38A),
