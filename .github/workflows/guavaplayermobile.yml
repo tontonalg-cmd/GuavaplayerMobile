@@ -48,8 +48,11 @@ jobs:
           N="${{ github.run_number }}"
           echo "n=$N" >> "$GITHUB_OUTPUT"
           echo "name=0.1.$N" >> "$GITHUB_OUTPUT"
-          echo "code=$N" >> "$GITHUB_OUTPUT"
-          echo "Version 0.1.$N (code $N)"
+          # Version code = minutes since 1 Jan 2026, like the local test builds (C:\\guava\\build.ps1):
+          # the newest build always wins, so a phone or Fire Stick that had a test build still accepts it.
+          C=$(( ( $(date -u +%s) - $(date -u -d 2026-01-01 +%s) ) / 60 ))
+          echo "code=$C" >> "$GITHUB_OUTPUT"
+          echo "Version 0.1.$N (code $C)"
 
       - name: Decode signing keystore
         id: sign

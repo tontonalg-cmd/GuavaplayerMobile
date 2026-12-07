@@ -1,3 +1,5 @@
-- Genres encore mieux rangés : sports regroupés (Football, Basket, Sports mécaniques…), années → Nouveautés ou Classiques
-- Genres en allemand, italien, portugais rangés avec leurs équivalents (Weihnachts → Noël, Terror → Horreur…)
-- Catégories en plusieurs langues (MULTI, BE | FR…) visibles avec chaque langue
+- Nouveau : « Envoyer à Guavaplayer TV » — un bouton à côté du Chromecast dans le lecteur (et dans le menu ⋯) envoie la vidéo à votre Fire Stick sur le même Wi-Fi, au même moment ; « Reprendre ici » pour la récupérer sur le téléphone
+- Nouveau : « Ouvrir dans un autre lecteur… » dans la fenêtre Caster, pour passer la vidéo à Google Photos, VLC… et caster vers plus d'appareils
+- Accueil : le carrousel des tendances fonctionne de nouveau, et les fiches des films et séries sont plus fiables
+- Message clair quand votre abonnement est déjà utilisé sur un autre appareil (erreur 458/460)
+- Appli plus fluide à l'ouverture de la Bibliothèque (langues et genres calculés en arrière-plan)
