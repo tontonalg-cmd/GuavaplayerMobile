@@ -82,7 +82,11 @@ fun GuavaTvStatusCard() {
                             GuavaTvLink.Reason.NOT_FOUND -> stringResource(R.string.guava_tv_failed_notfound, s.tvName)
                         },
                     )
-                    Row(Modifier.padding(top = 8.dp)) {
+                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        // The phone had stopped to make room for the TV: it can pick up where it was.
+                        if (s.resume != null) {
+                            CardButton(stringResource(R.string.guava_tv_take_back), Coral, OnCoral, Modifier.weight(1f)) { GuavaTvLink.takeBack() }
+                        }
                         CardButton(stringResource(R.string.guava_tv_ok), ButtonDim, TextMain, Modifier.weight(1f)) { GuavaTvLink.dismiss() }
                     }
                 }

@@ -53,7 +53,7 @@ object GuavaTvLink {
         val title: String
         data class Sending(override val tvName: String, override val title: String) : Status
         data class Playing(override val tvName: String, override val title: String, val positionMs: Long, val resume: Resume?) : Status
-        data class Failed(override val tvName: String, override val title: String, val reason: Reason) : Status
+        data class Failed(override val tvName: String, override val title: String, val reason: Reason, val resume: Resume? = null) : Status
     }
     enum class Reason { UNREACHABLE, REFUSED, NOT_FOUND }
 
@@ -293,6 +293,17 @@ object GuavaTvLink {
 
     private suspend fun send(tv: Tv, title: String, body: JSONObject, position: Long, resume: Resume, onPlaying: () -> Unit) {
         _status.value = Status.Sending(tv.name, title)
+        // The subscription has one connection: the phone lets go of it BEFORE the TV starts, and the
+        // provider gets a moment to notice — otherwise the TV is refused (458/460) while the phone still
+        // holds the stream. This covers a send from the ⋯ menu while the mini player is still playing.
+        val phonePlaying = vod()?.playing?.value != null || live()?.channel?.value != null
+        if (phonePlaying) {
+            runCatching { vod()?.saveProgress() }
+            vod()?.stop()
+            live()?.stop()
+            report(null)
+            delay(HAND_OVER_MS)
+        }
         val code = post(tv, "/guava/play", body)
         val after = afterSend
         afterSend = null
@@ -303,11 +314,14 @@ object GuavaTvLink {
                 _playing.value = _playing.value + (tv.name to title)
                 Status.Playing(tv.name, title, position, resume)
             }
-            403 -> Status.Failed(tv.name, title, Reason.REFUSED)
-            404 -> Status.Failed(tv.name, title, Reason.NOT_FOUND)
-            else -> Status.Failed(tv.name, title, Reason.UNREACHABLE)
+            403 -> Status.Failed(tv.name, title, Reason.REFUSED, resume.takeIf { phonePlaying })
+            404 -> Status.Failed(tv.name, title, Reason.NOT_FOUND, resume.takeIf { phonePlaying })
+            else -> Status.Failed(tv.name, title, Reason.UNREACHABLE, resume.takeIf { phonePlaying })
         }
     }
+
+    /** How long the provider is given to free the phone's connection before the TV asks for one. */
+    private const val HAND_OVER_MS = 3_000L
 
     /** « Arrêter sur la TV » (mockup 24): the TV closes its player; then [after], once it has let go. */
     fun stopTv(tv: Tv, after: () -> Unit = {}) {
@@ -322,18 +336,31 @@ object GuavaTvLink {
 
     /** « Reprendre ici » (mockup 21): the TV stops, the phone plays from where it had been sent. */
     fun takeBack() {
-        val playing = _status.value as? Status.Playing ?: return
+        val current = _status.value
+        // From a failed send too: the phone had stopped to make room, so it can pick up again.
+        if (current is Status.Failed) {
+            _status.value = null
+            scope.launch { resumeHere(current.resume) }
+            return
+        }
+        val playing = current as? Status.Playing ?: return
         _status.value = null
         scope.launch {
             _tvs.value.firstOrNull { it.name == playing.tvName }?.let { tv ->
                 post(tv, "/guava/stop", JSONObject().put("deviceId", GuavaSettings.phoneId()).put("device", phoneName()))
             }
-            when (val r = playing.resume) {
-                is Resume.Movie -> vod()?.playMovie(r.id, r.positionMs)
-                is Resume.Episode -> vod()?.playEpisode(r.id, r.positionMs)
-                is Resume.Live -> live()?.tune(r.channelId)
-                null -> Unit
-            }
+            // The TV needs a moment to let go of the connection too.
+            delay(HAND_OVER_MS)
+            resumeHere(playing.resume)
+        }
+    }
+
+    private suspend fun resumeHere(resume: Resume?) {
+        when (resume) {
+            is Resume.Movie -> vod()?.playMovie(resume.id, resume.positionMs)
+            is Resume.Episode -> vod()?.playEpisode(resume.id, resume.positionMs)
+            is Resume.Live -> live()?.tune(resume.channelId)
+            null -> Unit
         }
     }
 
