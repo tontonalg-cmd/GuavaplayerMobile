@@ -309,6 +309,17 @@ object GuavaTvLink {
         }
     }
 
+    /** « Arrêter sur la TV » (mockup 24): the TV closes its player; then [after], once it has let go. */
+    fun stopTv(tv: Tv, after: () -> Unit = {}) {
+        scope.launch {
+            post(tv, "/guava/stop", JSONObject().put("deviceId", GuavaSettings.phoneId()).put("device", phoneName()), quick = true)
+            // The provider takes a moment to free the connection.
+            delay(2_000)
+            hello(tv)?.let { now -> _playing.value = _playing.value + (tv.name to now) }
+            after()
+        }
+    }
+
     /** « Reprendre ici » (mockup 21): the TV stops, the phone plays from where it had been sent. */
     fun takeBack() {
         val playing = _status.value as? Status.Playing ?: return

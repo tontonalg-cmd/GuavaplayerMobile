@@ -1,6 +1,7 @@
 package tv.own.owntv.mobile.guava
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -198,5 +199,96 @@ fun GuavaSendToTvButton(onSent: () -> Unit) {
                 )
             }
         }
+    }
+}
+
+/**
+ * The voyant at the top of every main screen (mockup 24): orange « 📺 TV : … » while a Guavaplayer TV
+ * is playing, green « 📺 TV libre » otherwise, nothing when no TV is found. A tap says more.
+ */
+@Composable
+fun GuavaTvPill(modifier: Modifier = Modifier) {
+    val tvs by GuavaTvLink.tvs.collectAsStateWithLifecycle()
+    val playing by GuavaTvLink.playingOnTv.collectAsStateWithLifecycle()
+    val known = tvs.filter { playing.containsKey(it.name) }
+    if (known.isEmpty()) return
+    val busy = known.firstOrNull { !playing[it.name].isNullOrBlank() }
+    var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val color = if (busy != null) Busy else Free
+    Row(
+        modifier
+            .background(color.copy(alpha = 0.18f), RoundedCornerShape(18.dp))
+            .border(1.5.dp, color, RoundedCornerShape(18.dp))
+            .clickable { open = true }
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.size(8.dp).background(color, androidx.compose.foundation.shape.CircleShape))
+        Text(
+            if (busy != null) stringResource(R.string.guava_tv_pill_busy, playing[busy.name].orEmpty())
+            else stringResource(R.string.guava_tv_pill_free),
+            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+    if (open) TvSheet(known, playing) { open = false }
+}
+
+/** What each TV is doing, with « Arrêter sur la TV » for one that is playing (mockup 24). */
+@Composable
+private fun TvSheet(tvs: List<GuavaTvLink.Tv>, playing: Map<String, String>, onClose: () -> Unit) {
+    Dialog(onDismissRequest = onClose) {
+        Column(
+            Modifier.fillMaxWidth().background(CardBg, RoundedCornerShape(24.dp)).padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            tvs.forEach { target ->
+                val now = playing[target.name].orEmpty()
+                if (now.isNotBlank()) {
+                    Text(stringResource(R.string.guava_tv_busy_label, target.name), color = Busy, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Title(now)
+                    Body(stringResource(R.string.guava_tv_one_connection))
+                    Row(Modifier.padding(top = 4.dp, bottom = 8.dp)) {
+                        CardButton(stringResource(R.string.guava_tv_stop_on_tv), Coral, OnCoral, Modifier.weight(1f)) {
+                            GuavaTvLink.stopTv(target)
+                            onClose()
+                        }
+                    }
+                } else {
+                    Text(stringResource(R.string.guava_tv_free_label, target.name), color = Free, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Row(Modifier.padding(top = 4.dp)) {
+                CardButton(stringResource(R.string.guava_tv_ok), ButtonDim, TextMain, Modifier.weight(1f), onClose)
+            }
+        }
+    }
+}
+
+/**
+ * In the player's error panel (mockup 24): when a Guavaplayer TV is playing, the likely reason the
+ * stream would not start — a one-connection subscription — and a way to free it and try again here.
+ */
+@Composable
+fun GuavaTvBusyHint(onRetry: () -> Unit) {
+    val tvs by GuavaTvLink.tvs.collectAsStateWithLifecycle()
+    val playing by GuavaTvLink.playingOnTv.collectAsStateWithLifecycle()
+    val busy = tvs.firstOrNull { !playing[it.name].isNullOrBlank() } ?: return
+    Text(
+        stringResource(R.string.guava_tv_busy_hint, playing[busy.name].orEmpty()),
+        color = Color(0xFFFFD38A),
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        textAlign = TextAlign.Center,
+        maxLines = 3,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = 10.dp),
+    )
+    CardButton(stringResource(R.string.guava_tv_stop_and_play_here), Coral, OnCoral, Modifier.padding(top = 10.dp)) {
+        GuavaTvLink.stopTv(busy) { onRetry() }
     }
 }

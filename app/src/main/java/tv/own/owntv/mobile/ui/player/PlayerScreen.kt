@@ -1147,6 +1147,8 @@ private fun ErrorPanel(failure: PlaybackFailure, info: ErrorInfo?, onRetry: () -
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
+            // Guavaplayer (mockup 24): the TV may be holding the subscription's only connection.
+            tv.own.owntv.mobile.guava.GuavaTvBusyHint(onRetry)
             TextButton(onClick = onRetry) { Text(stringResource(R.string.common_retry)) }
         }
     }
