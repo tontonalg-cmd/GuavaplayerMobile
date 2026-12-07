@@ -61,6 +61,9 @@
 1	preference-key	app/src/main/java/tv/own/owntv/mobile/guava/GuavaSettings.kt	vod_genres_off_${profileId}_${if (series) "s" else "m"}
 1	preference-key	app/src/main/java/tv/own/owntv/mobile/guava/GuavaSettings.kt	vod_langs_${profileId}_
 1	preference-key	app/src/main/java/tv/own/owntv/mobile/guava/GuavaSettings.kt	vod_langs_${profileId}_${if (series) "s" else "m"}
+1	technical	app/src/main/java/tv/own/owntv/mobile/guava/GuavaSourceDraft.kt	/
+1	technical	app/src/main/java/tv/own/owntv/mobile/guava/GuavaSourceDraft.kt	://
+1	technical	app/src/main/java/tv/own/owntv/mobile/guava/GuavaSourceDraft.kt	http://$s
 3	empty	app/src/main/java/tv/own/owntv/mobile/guava/GuavaTvLink.kt	\0
 1	protocol	app/src/main/java/tv/own/owntv/mobile/guava/GuavaTvLink.kt	/guava/play
 1	protocol	app/src/main/java/tv/own/owntv/mobile/guava/GuavaTvLink.kt	/guava/stop
