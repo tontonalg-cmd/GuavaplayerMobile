@@ -115,6 +115,18 @@ class PlaybackService : Service() {
     )
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Guavaplayer: every startForegroundService() needs its own startForeground(), not only the
+        // first one (onCreate) — answered here on each start, before anything else.
+        val shownNow = tuner.currentEngine
+        startForeground(build(Shown(shownNow.currentMeta.value, shownNow.isPlaying.value, shownNow.audioOnly.value, shownNow.isLiveContent)))
+        startPending = false
+        // A stop() that arrived before the service had answered its start: honoured now, once the
+        // promise to Android is kept. Stopping earlier crashed the app (ForegroundServiceDidNotStartInTime).
+        if (stopAfterStart) {
+            stopAfterStart = false
+            stopSelf()
+            return START_NOT_STICKY
+        }
         // The buttons drive the receiver when there is one: they are the same three transport
         // controls, and which box is decoding is not something the user should have to think about.
         val remote = cast.engine.value
@@ -140,6 +152,8 @@ class PlaybackService : Service() {
     }
 
     override fun onDestroy() {
+        startPending = false
+        stopAfterStart = false
         scope.cancel()
         super.onDestroy()
     }
@@ -304,13 +318,28 @@ class PlaybackService : Service() {
         private const val SEEK_MS = 10_000L
 
         /** Called when a stream starts. Safe to call again for a stream already playing. */
+        /** Guavaplayer: a start Android has been asked for and the service has not yet answered. */
+        @Volatile private var startPending = false
+
+        /** Guavaplayer: stop() came during [startPending]; the service stops itself once it answers. */
+        @Volatile private var stopAfterStart = false
+
         fun start(context: Context) {
             runCatching {
+                stopAfterStart = false
                 context.startForegroundService(Intent(context, PlaybackService::class.java))
+                startPending = true
             }
         }
 
         fun stop(context: Context) {
+            // Stopping a service between startForegroundService() and its startForeground() makes
+            // Android kill the whole app a few seconds later. Seen on a cast hand-back (8/12/2026):
+            // mpv started (start), then stopped one second later (stop) → « Guavaplayer s'arrête ».
+            if (startPending) {
+                stopAfterStart = true
+                return
+            }
             runCatching { context.stopService(Intent(context, PlaybackService::class.java)) }
         }
     }

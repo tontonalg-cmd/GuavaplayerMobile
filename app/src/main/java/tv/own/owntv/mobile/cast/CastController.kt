@@ -54,6 +54,8 @@ class CastController(
     /** What the receiver calls itself — "Living Room TV" — for the message over the picture. */
     val deviceName: StateFlow<String?> = _deviceName
 
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
     private var connected: CastSession? = null
     private var owner: CastHandoff? = null
     private var current: CastRequest? = null
@@ -123,17 +125,23 @@ class CastController(
         // Where the phone had got to. A live channel resumes at the edge, so its position is not a
         // place to start from and is deliberately thrown away.
         val position = handoff.releaseToCast()
-        startRemote(s, request.copy(startPositionMs = if (request.isLive) 0L else position))
+        // Guavaplayer: the phone has just let go of the stream; a one-connection subscription needs a
+        // moment to free it before the receiver asks (HTTP 458/460 otherwise).
+        startRemote(s, request.copy(startPositionMs = if (request.isLive) 0L else position), HAND_OVER_MS)
     }
 
-    private fun startRemote(s: CastSession, request: CastRequest) {
+    private fun startRemote(s: CastSession, request: CastRequest, delayMs: Long = 0L) {
         val remote = CastPlaybackEngine(s)
         _engine.value = remote
         // The lock screen, the media buttons and the notification follow the engine, so they follow
         // the television without a second implementation of any of the three.
         session.attach(remote)
         PlaybackService.start(context)
-        remote.load(request)
+        if (delayMs <= 0L) {
+            remote.load(request)
+        } else {
+            main.postDelayed({ if (_engine.value === remote) remote.load(request) }, delayMs)
+        }
     }
 
     private fun handBack() {
@@ -146,6 +154,14 @@ class CastController(
         // Withdrawn before the local engine starts: the tuner attaches its own on the way back in,
         // and two attaches racing would leave the session pointing at a stopped engine.
         session.attach(null)
-        owner?.resumeFromCast(position)
+        // Guavaplayer: the receiver may still hold the provider's only connection for a moment after
+        // the session ends; the phone waits before asking for it again (seen: HTTP 460 on hand-back).
+        val back = owner ?: return
+        main.postDelayed({ if (owner === back && _engine.value == null) back.resumeFromCast(position) }, HAND_OVER_MS)
+    }
+
+    private companion object {
+        /** How long a one-connection provider is given to free the stream between phone and TV. */
+        const val HAND_OVER_MS = 3_000L
     }
 }
