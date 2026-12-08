@@ -1,2 +1,5 @@
 - Ajout d'une source : plus besoin de taper « http:// », l'appli l'ajoute toute seule (et corrige « http:/ », « http\: »…)
 - Ajout d'une source : après une erreur (mot de passe, identifiant, adresse), Retour garde tout ce qui a été tapé
+- Chromecast : les chaînes en direct sont envoyées dans un format que le Chromecast sait lire
+- Chromecast : si la TV refuse la chaîne, deux boutons proposent « Envoyer à la TV » (Guavaplayer TV) ou « Ouvrir dans un autre lecteur »
+- Correction d'un plantage de l'appli en passant du téléphone à la TV
