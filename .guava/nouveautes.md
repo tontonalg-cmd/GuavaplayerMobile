@@ -3,3 +3,4 @@
 - Chromecast : les chaînes en direct sont envoyées dans un format que le Chromecast sait lire
 - Chromecast : si la TV refuse la chaîne, deux boutons proposent « Envoyer à la TV » (Guavaplayer TV) ou « Ouvrir dans un autre lecteur »
 - Correction d'un plantage de l'appli en passant du téléphone à la TV
+- Films et Séries : à chaque ouverture de l'appli, tous les titres s'affichent de nouveau (la dernière catégorie choisie n'est plus gardée)

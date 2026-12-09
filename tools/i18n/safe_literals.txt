@@ -54,6 +54,7 @@
 1	technical	app/src/main/java/tv/own/owntv/mobile/guava/GuavaSettings.kt	#FF7F6E
 1	preference-key	app/src/main/java/tv/own/owntv/mobile/guava/GuavaSettings.kt	defaults_m1
 1	preference-key	app/src/main/java/tv/own/owntv/mobile/guava/GuavaSettings.kt	defaults_m2
+1	preference-key	app/src/main/java/tv/own/owntv/mobile/guava/GuavaSettings.kt	defaults_m3
 1	preference-key	app/src/main/java/tv/own/owntv/mobile/guava/GuavaSettings.kt	guavaplayer
 1	url	app/src/main/java/tv/own/owntv/mobile/guava/GuavaSettings.kt	https://guava-tmdb.tontonalg.workers.dev/HyssIdisfbAz6XAn
 2	preference-key	app/src/main/java/tv/own/owntv/mobile/guava/GuavaSettings.kt	m

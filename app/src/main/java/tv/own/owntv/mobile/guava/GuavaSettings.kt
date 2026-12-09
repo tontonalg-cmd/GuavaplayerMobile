@@ -42,6 +42,20 @@ object GuavaSettings {
 
     private const val DEFAULTS_M1_KEY = "defaults_m1"
     private const val DEFAULTS_M2_KEY = "defaults_m2"
+    private const val DEFAULTS_M3_KEY = "defaults_m3"
+
+    /**
+     * Third batch, once per install (asked 9/12/2026, same as the TV's v8): Films and Séries open on all
+     * titles at each start, not on the last category picked — a newcomer left on « Historique » saw only
+     * a few films. Still switchable in the settings.
+     */
+    suspend fun applyDefaultsM3Once(settings: tv.own.owntv.core.settings.SettingsRepository) {
+        val p = prefs ?: return
+        if (p.getBoolean(DEFAULTS_M3_KEY, false)) return
+        settings.setRememberCategoryMovies(false)
+        settings.setRememberCategorySeries(false)
+        p.edit().putBoolean(DEFAULTS_M3_KEY, true).apply()
+    }
 
     /** Guavaplayer's own TMDB relay (a Cloudflare Worker holding the TMDB key); the path segment is its token. */
     const val GUAVA_METADATA_SERVER = "https://guava-tmdb.tontonalg.workers.dev/HyssIdisfbAz6XAn"
@@ -87,6 +101,7 @@ object GuavaSettings {
      */
     suspend fun applyDefaultsOnce(settings: tv.own.owntv.core.settings.SettingsRepository) {
         applyDefaultsM2Once(settings)
+        applyDefaultsM3Once(settings)
         val p = prefs ?: return
         if (p.getBoolean(DEFAULTS_M1_KEY, false)) return
         val fonts = settings.fontCustomization.first()
